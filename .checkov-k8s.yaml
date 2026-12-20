@@ -1,0 +1,23 @@
+# Checkov on the rendered Helm chart (helm template > rendered/erp.yaml).
+# Skips, each justified:
+directory:
+  - rendered
+framework:
+  - kubernetes
+compact: true
+quiet: true
+skip-download: true
+skip-check:
+  # Namespace is set by ArgoCD (destination.namespace: erp), not in the chart.
+  - CKV_K8S_21
+  # Images are pinned by immutable tags written by CI; digests are a next step.
+  - CKV_K8S_43
+  # IfNotPresent with immutable tags avoids a registry dependency at restart.
+  - CKV_K8S_15
+  # Official images run as odoo (uid 101) and postgres (uid 999), non-root.
+  - CKV_K8S_40
+  # The official postgres image reads POSTGRES_PASSWORD from the environment.
+  - CKV_K8S_35
+  # No CPU limit on PostgreSQL on purpose: CFS throttling hurts latency;
+  # CPU requests and a memory limit are set.
+  - CKV_K8S_11

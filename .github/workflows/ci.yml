@@ -1,0 +1,130 @@
+# GitHub mirror CI (CI-05): the same checks as the GitLab merge request
+# pipeline, without any deployment and without any secret. Tools run from
+# pinned container images rather than third-party actions (supply-chain
+# risk, see the trivy-action compromise of March 2026). Pin the two
+# remaining actions by commit SHA once the repository is public
+# (Dependabot keeps them up to date).
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_IMAGE: hashicorp/terraform:1.17.3
+  TFLINT_IMAGE: ghcr.io/terraform-linters/tflint:v0.66.0
+  HELM_IMAGE: alpine/helm:4.2.0
+  PROM_IMAGE: prom/prometheus:v3.17.0
+  SHELLCHECK_IMAGE: koalaman/shellcheck-alpine:v0.12.0
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.28.0
+  TRIVY_IMAGE: aquasec/trivy:0.77.0
+  CHECKOV_VERSION: "3.4.15"
+
+jobs:
+  terraform:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: fmt
+        run: docker run --rm -v "$PWD:/w" -w /w "$TF_IMAGE" fmt -check -recursive -diff terraform/
+      - name: validate
+        run: |
+          for d in terraform/envs/*/; do
+            docker run --rm -v "$PWD:/w" -w "/w/$d" "$TF_IMAGE" init -backend=false -input=false >/dev/null
+            docker run --rm -v "$PWD:/w" -w "/w/$d" "$TF_IMAGE" validate
+          done
+      - name: test
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w/terraform/modules/vps-node "$TF_IMAGE" init -backend=false -input=false >/dev/null
+          docker run --rm -v "$PWD:/w" -w /w/terraform/modules/vps-node "$TF_IMAGE" test
+      - name: tflint
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w --entrypoint sh "$TFLINT_IMAGE" -c \
+            'tflint --init --config /w/.tflint.hcl && tflint --recursive --config /w/.tflint.hcl --format compact'
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: yamllint
+        run: pip install yamllint && yamllint .
+      - name: shellcheck
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w "$SHELLCHECK_IMAGE" \
+            sh -c 'shellcheck -x -S warning chaos/*.sh chaos/lib/*.sh scripts/*.sh scripts/ci/*.sh ansible/roles/backup/files/erp-*'
+      - name: ansible-lint
+        run: |
+          pip install -r ansible/requirements-dev.txt
+          cd ansible
+          ansible-galaxy collection install -r requirements.yml
+          ansible-lint
+      - name: helm lint
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w "$HELM_IMAGE" lint k8s/charts/erp -f k8s/charts/erp/values-demo.yaml
+          mkdir -p rendered
+          docker run --rm -v "$PWD:/w" -w /w "$HELM_IMAGE" template erp k8s/charts/erp -n erp \
+            -f k8s/charts/erp/values-demo.yaml > rendered/erp.yaml
+      - name: promtool
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w --entrypoint sh "$PROM_IMAGE" -c \
+            'promtool check rules observability/prometheus/rules/*.yml && promtool test rules observability/prometheus/tests/*.yml'
+      - name: checkov
+        run: |
+          pip install "checkov==$CHECKOV_VERSION"
+          checkov --config-file .checkov.yaml
+          checkov --config-file .checkov-k8s.yaml
+
+  aiops:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: aiops
+    env:
+      AIOPS_DISABLE_LLM: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[dev]'
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy aiops
+      - run: pytest
+
+  security:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" -w /repo "$GITLEAKS_IMAGE" git --redact --verbose .
+      - name: trivy fs
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w "$TRIVY_IMAGE" \
+            fs --scanners vuln,secret,misconfig --exit-code 1 --severity CRITICAL .
+
+  image:
+    runs-on: ubuntu-24.04
+    needs: [lint, aiops]
+    steps:
+      - uses: actions/checkout@v6
+      - name: build
+        run: docker build --build-arg VCS_REF="$GITHUB_SHA" -t erp:ci docker/erp
+      - name: trivy image
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/w" -w /w "$TRIVY_IMAGE" \
+            image --exit-code 1 --severity CRITICAL --ignore-unfixed --ignorefile docker/erp/.trivyignore erp:ci

@@ -1,0 +1,22 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /aiops
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /docker/erp
+    schedule:
+      interval: weekly
+  - package-ecosystem: terraform
+    directories:
+      - /terraform/envs/demo-vps
+      - /terraform/envs/demo-aws
+      - /terraform/envs/aws-shared
+      - /terraform/envs/demo-vps-grafana
+    schedule:
+      interval: weekly

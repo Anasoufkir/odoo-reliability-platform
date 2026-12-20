@@ -1,0 +1,47 @@
+# Checkov configuration (SE-04). Every skipped check is justified here and
+# in docs/security.md. The AWS variant is an ephemeral demo destroyed after
+# each run (TF-07), with a budget below 30 EUR per month.
+directory:
+  - terraform
+  - k8s
+  - docker
+framework:
+  - terraform
+  - kubernetes
+  - helm
+  - dockerfile
+compact: true
+quiet: true
+skip-download: true
+download-external-modules: false
+skip-path:
+  - terraform/modules/vps-node/tests
+skip-check:
+  # Demo RDS is destroyed after every demo: no deletion protection, single AZ,
+  # no enhanced monitoring (Performance Insights is on), AWS-managed PI key.
+  - CKV_AWS_293
+  - CKV_AWS_157
+  - CKV_AWS_118
+  - CKV_AWS_354
+  # Flow logs / EKS logs: 7-day retention and AWS-managed encryption are
+  # enough for a demo that lives a few hours; a CMK costs 1 USD/month each.
+  - CKV_AWS_158
+  - CKV_AWS_338
+  # Port 80 is open on purpose: ACME HTTP-01 challenge and redirect to 443.
+  - CKV_AWS_260
+  # The VPS is outside AWS and cannot use OIDC or SSO: one IAM user limited
+  # to Put/Get on the vps/ prefix of the backup bucket (see aws-shared).
+  - CKV_AWS_273
+  - CKV_AWS_40
+  # Public EKS endpoint restricted by public_access_cidrs (operator IP);
+  # a private endpoint would need a bastion or VPN, out of budget.
+  - CKV_AWS_39
+  # The checkov list of supported EKS versions stops at 1.28 (stale);
+  # kubernetes_version defaults to 1.36, in EKS standard support.
+  - CKV_AWS_339
+  # State and backup buckets: no access logging bucket, no cross-region
+  # replication, no event notifications (cost and scope of a demo); they are
+  # versioned, KMS-encrypted, TLS-only and fully private.
+  - CKV_AWS_18
+  - CKV_AWS_144
+  - CKV2_AWS_62
