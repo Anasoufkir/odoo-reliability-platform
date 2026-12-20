@@ -40,14 +40,17 @@ Les objectifs viennent du cahier des charges. La colonne « mesuré » est rempl
 
 | Indicateur | Objectif | Mesuré |
 |---|---|---|
-| Environnement complet depuis une machine vierge | < 2 h, une commande | à mesurer |
-| Montée de version | < 1 h | à mesurer |
-| Coupure pendant une mise en production | < 5 min | à mesurer |
-| Disponibilité (SLO) | 99,9 % sur 30 jours | à mesurer |
-| Diagnostic AIOps | bonne cause en < 5 min, 4 scénarios sur 5 | Démo locale Docker, moteur `rules` : 4 diagnostics justes sur 5 essais, les justes en 15 à 72 s ; 3 scénarios testés sur 5 (lock, connections, module-error). L'erreur (module-error) date d'avant le correctif `4a0ee86` ; l'essai suivant est juste ([benchmark](incidents/benchmark.csv)). Sur le VPS : à mesurer |
-| PRA complet chronométré | < 2 h | à mesurer |
-| Vulnérabilités critiques non justifiées | 0 | à mesurer |
-| Coût mensuel (VPS + LLM) | < 30 € | à mesurer |
+| Environnement complet depuis une machine vierge | < 2 h, une commande | à mesurer (nécessite le VPS) |
+| Montée de version | < 1 h | à mesurer (nécessite le VPS) |
+| Coupure pendant une mise en production | < 5 min | à mesurer (nécessite le VPS) |
+| Disponibilité (SLO) | 99,9 % sur 30 jours | à mesurer (30 jours sur le VPS) |
+| Diagnostic AIOps | bonne cause en < 5 min, 4 scénarios sur 5 | **4/5 justes, 15 à 72 s** (démo locale, 3 scénarios) ¹ |
+| PRA complet chronométré | < 2 h | à mesurer (nécessite le VPS et AWS) |
+| Vulnérabilités critiques non justifiées | 0 | **0** (Trivy, code et image, [CI du 20/12/2026](https://github.com/Anasoufkir/odoo-reliability-platform/actions/runs/50696650706)) ² |
+| Coût mensuel (VPS + LLM) | < 30 € | à mesurer (facture du premier mois) |
+
+¹ Démo locale Docker, moteur `rules`, 20/12/2026 : lock, connections et module-error, mesurés depuis le début du scénario ([benchmark](incidents/benchmark.csv), [détail](chaos/README.md#local-docker-runs-2026-12-20)). Le seul raté (module-error) date d'avant le correctif `4a0ee86` ; l'essai suivant est juste. disk-full et cert-expired se testent sur le VPS.
+² `trivy fs` (vulnérabilités, secrets, mauvaises configurations) et `trivy image` sur l'image ERP, sévérité CRITICAL ; gitleaks sur tout l'historique : aucun secret. Une seule exception, justifiée dans le code : la sortie Internet des instances applicatives AWS, limitée aux ports 80, 443 et 587 (AWS-0104).
 
 ### En images
 
@@ -132,14 +135,17 @@ Targets come from the project brief. The "measured" column is filled only from r
 
 | Indicator | Target | Measured |
 |---|---|---|
-| Full environment from a blank machine | < 2 h, one command | to be measured |
-| ERP version upgrade | < 1 h | to be measured |
-| Downtime during a release | < 5 min | to be measured |
-| Availability (SLO) | 99.9 % over 30 days | to be measured |
-| AIOps diagnosis | right cause in < 5 min, 4 scenarios out of 5 | Local Docker demo, `rules` engine: 4 right diagnoses out of 5 runs, the right ones in 15 to 72 s; 3 scenarios tested out of 5 (lock, connections, module-error). The miss (module-error) predates fix `4a0ee86`; the next run is right ([benchmark](incidents/benchmark.csv)). On the VPS: to be measured |
-| Timed full disaster recovery | < 2 h | to be measured |
-| Unjustified critical vulnerabilities | 0 | to be measured |
-| Monthly cost (VPS + LLM) | < 30 EUR | to be measured |
+| Full environment from a blank machine | < 2 h, one command | to be measured (needs the VPS) |
+| ERP version upgrade | < 1 h | to be measured (needs the VPS) |
+| Downtime during a release | < 5 min | to be measured (needs the VPS) |
+| Availability (SLO) | 99.9 % over 30 days | to be measured (30 days on the VPS) |
+| AIOps diagnosis | right cause in < 5 min, 4 scenarios out of 5 | **4/5 right, 15 to 72 s** (local demo, 3 scenarios) ¹ |
+| Timed full disaster recovery | < 2 h | to be measured (needs the VPS and AWS) |
+| Unjustified critical vulnerabilities | 0 | **0** (Trivy, code and image, [CI of 2026-12-20](https://github.com/Anasoufkir/odoo-reliability-platform/actions/runs/50696650706)) ² |
+| Monthly cost (VPS + LLM) | < 30 EUR | to be measured (first month's bill) |
+
+¹ Local Docker demo, `rules` engine, 2026-12-20: lock, connections and module-error, timed from the scenario start ([benchmark](incidents/benchmark.csv), [details](chaos/README.md#local-docker-runs-2026-12-20)). The only miss (module-error) predates fix `4a0ee86`; the next run is right. disk-full and cert-expired run on the VPS.
+² `trivy fs` (vulnerabilities, secrets, misconfigurations) and `trivy image` on the ERP image, CRITICAL severity; gitleaks over the whole history: no secret. One exception, justified in the code: Internet egress of the AWS app instances, limited to ports 80, 443 and 587 (AWS-0104).
 
 ### Screenshots
 

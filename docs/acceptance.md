@@ -15,7 +15,7 @@ A box is ticked only with a proof stored in `docs/evidence/` and linked here.
 | 7 | Dashboard SLO (SLI, budget, burn rate) ; alerte burn rate pendant un chaos | OB-04, OB-05 | capture du dashboard + notification Alertmanager | | [ ] |
 | 8 | 5 scénarios chaos ; bonne cause en < 5 min pour au moins 4 sur 5 | AI-07, AI-08 | `benchmark.csv` + tableau de `chaos/README.md` | Partielle : démo locale, 3 scénarios sur 5 ([benchmark](../incidents/benchmark.csv), [tableau](../chaos/README.md#local-docker-runs-2026-12-20)) ; VPS à faire | [ ] |
 | 9 | Chaque diagnostic cite des lignes de log réelles ; aucune action automatique | AI-05 | rapports `incidents/*.md` ; code `aiops/guardrails.py` | | [ ] |
-| 10 | Trivy et gitleaks au vert ; aucun secret dans l'historique | SE-04 | jobs CI `trivy-*`, `gitleaks` | | [ ] |
+| 10 | Trivy et gitleaks au vert ; aucun secret dans l'historique | SE-04 | jobs CI `trivy-*`, `gitleaks` | [CI GitHub du 20/12/2026](https://github.com/Anasoufkir/odoo-reliability-platform/actions/runs/50696650706) : jobs `security` et `image` au vert, 0 CRITICAL | [x] |
 | 11 | Restauration hebdomadaire testée et visible dans Grafana | BK-02 | panneau « Restore test » + métrique `erp_backup_restore_test_success` | | [ ] |
 | 12 | PRA chronométré < 2 h, consigné | BK-03 | tableau de `docs/pra.md` | | [ ] |
 | 13 | `make aws-up` puis `make aws-down` sans ressource orpheline | TF-07 | sortie du destroy + `aws resourcegroupstaggingapi get-resources --tag-filters Key=Project,Values=odoo-reliability-platform` vide | | [ ] |
