@@ -10,7 +10,8 @@ Alertmanager, SLO rules and backups. Those run on the VPS.
 
 ## Prerequisites
 
-- Docker Engine 24+ or Docker Desktop with Compose v2 (`docker compose version`).
+- Docker Engine 24+ or Docker Desktop with Compose v2 and Buildx (`docker compose version`, `docker buildx version`).
+  With the Ubuntu packages (`docker.io`), install both plugins: `sudo apt install docker-compose-v2 docker-buildx`.
 - About 6 GB of free disk space (images) and 4 GB of RAM for Docker.
 - `make`, `curl`, `bash` (on Windows: WSL 2).
 

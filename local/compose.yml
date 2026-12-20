@@ -45,6 +45,7 @@ services:
   erp-init:
     build: ../docker/erp
     image: odoo-reliability/erp:local
+    pull_policy: build
     environment: &odoo-env
       HOST: db
       USER: odoo
@@ -58,7 +59,9 @@ services:
     restart: "no"
 
   erp:
+    # Built locally by erp-init (same tag): never pulled from a registry.
     image: odoo-reliability/erp:local
+    pull_policy: never
     environment: *odoo-env
     command: ["odoo", "-d", "erp", "--db-filter=^erp$", "--workers=2", "--max-cron-threads=0", "--proxy-mode"]
     labels:
@@ -115,6 +118,7 @@ services:
       context: ../aiops
       dockerfile: ../local/aiops.Dockerfile
     image: odoo-reliability/aiops:local
+    pull_policy: build
     environment:
       AIOPS_ENV: local
       AIOPS_LOKI_URL: http://loki:3100
