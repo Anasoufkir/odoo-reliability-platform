@@ -36,11 +36,45 @@ resource "aws_vpc_security_group_ingress_rule" "app_ssh" {
   to_port           = 22
 }
 
-resource "aws_vpc_security_group_egress_rule" "app_all" {
+# Egress limited to the ports the instance needs. Internet destinations
+# (package mirrors, Let's Encrypt, S3, ECR, LLM API, SMTP relay) have no
+# fixed IP ranges, hence 0.0.0.0/0 on these ports only.
+locals {
+  app_egress_ports = {
+    http  = { port = 80, description = "HTTP (Ubuntu mirrors)" }
+    https = { port = 443, description = "HTTPS (Let's Encrypt, S3, registries, LLM API)" }
+    smtp  = { port = 587, description = "SMTP submission (alert e-mails)" }
+  }
+}
+
+#trivy:ignore:AWS-0104
+resource "aws_vpc_security_group_egress_rule" "app_internet" {
+  for_each = local.app_egress_ports
+
   security_group_id = aws_security_group.app.id
-  description       = "Outbound (packages, Let's Encrypt, S3, LLM API)"
+  description       = each.value.description
   cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1"
+  ip_protocol       = "tcp"
+  from_port         = each.value.port
+  to_port           = each.value.port
+}
+
+resource "aws_vpc_security_group_egress_rule" "app_dns" {
+  security_group_id = aws_security_group.app.id
+  description       = "DNS to the VPC resolver"
+  cidr_ipv4         = var.vpc_cidr
+  ip_protocol       = "udp"
+  from_port         = 53
+  to_port           = 53
+}
+
+resource "aws_vpc_security_group_egress_rule" "app_to_db" {
+  security_group_id            = aws_security_group.app.id
+  description                  = "PostgreSQL to RDS"
+  referenced_security_group_id = aws_security_group.db.id
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
 }
 
 resource "aws_security_group" "db" {

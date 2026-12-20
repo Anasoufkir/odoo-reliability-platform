@@ -2,8 +2,16 @@
 # No NAT gateway on purpose: RDS needs no Internet access and a NAT
 # gateway alone would exceed the demo budget.
 
+data "aws_region" "current" {}
+
+# Zones pinned by name so the set never grows silently when AWS adds a zone.
 data "aws_availability_zones" "available" {
   state = "available"
+
+  filter {
+    name   = "zone-name"
+    values = [for suffix in ["a", "b", "c"] : "${data.aws_region.current.region}${suffix}"]
+  }
 }
 
 locals {

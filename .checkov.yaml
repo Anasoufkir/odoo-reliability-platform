@@ -5,10 +5,10 @@ directory:
   - terraform
   - k8s
   - docker
+# The Helm chart is scanned rendered, with .checkov-k8s.yaml.
 framework:
   - terraform
   - kubernetes
-  - helm
   - dockerfile
 compact: true
 quiet: true
