@@ -1,6 +1,11 @@
 env_name: demo-vps
 erp_fqdn: erp.anasoufkir.com
 
+# Image published by the GitHub workflow (make the GHCR package public, or
+# log the VPS in to ghcr.io). The GitLab pipeline uses its own registry.
+erp_image: ghcr.io/anasoufkir/odoo-reliability-platform/erp
+erp_image_tag: "18.0"
+
 # vm = Docker container behind Nginx (default); k8s = k3s + ArgoCD.
 deployment_mode: vm
 
@@ -15,6 +20,7 @@ admin_users:
     ssh_keys:
       - "{{ vault_deploy_ssh_public_key }}"
 
-backup_s3_enabled: true
+# false until the aws-shared stack exists (make aws-bootstrap).
+backup_s3_enabled: false
 backup_s3_bucket: odoo-reliability-platform-backups-123456789012
 backup_s3_region: eu-west-3
