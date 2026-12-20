@@ -44,16 +44,14 @@ case "${SCENARIO}:${ACTION}" in
     psql_db -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'chaos-lock';"
     ;;
   connections:start)
-    for _ in $(seq 1 45); do
-      "${COMPOSE[@]}" exec -T -d -e PGAPPNAME=chaos-connections db sh -c "sleep 600 | psql -X -q -U odoo -d erp" || true
-    done
-    sleep 3
+    "${COMPOSE[@]}" --profile chaos up -d chaos-connections
+    sleep 5
     mark
     load /web/login 10
     ;;
   connections:stop)
-    "${COMPOSE[@]}" exec -T db sh -c "pkill -f '[s]leep 600' || true"
-    psql_db -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = 'chaos-connections';" || true
+    # Closing the client is enough: PostgreSQL ends its backends normally.
+    "${COMPOSE[@]}" --profile chaos rm --stop --force chaos-connections
     ;;
   module-error:start)
     "${COMPOSE[@]}" cp "../chaos/addons/${MODULE}" "erp:/mnt/extra-addons/${MODULE}"

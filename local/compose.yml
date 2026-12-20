@@ -13,6 +13,10 @@ x-logging: &logging
 services:
   db:
     image: postgres:16
+    # tini as PID 1 reaps orphaned processes started with `docker exec`; with
+    # postgres as PID 1, a stray child killed by a signal looks like a crashed
+    # backend and forces a restart in recovery mode.
+    init: true
     environment:
       POSTGRES_USER: odoo
       POSTGRES_PASSWORD: odoo
@@ -94,23 +98,61 @@ services:
     depends_on:
       - loki
 
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.21.1
+    environment:
+      DATA_SOURCE_NAME: postgresql://odoo:odoo@db:5432/postgres?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+
   prometheus:
     image: prom/prometheus:v3.17.0
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      # Same recording and alerting rules as the VPS (SLO, burn rates).
+      - ../observability/prometheus/rules:/etc/prometheus/rules:ro
     ports:
       - "127.0.0.1:9090:9090"
 
   grafana:
     image: grafana/grafana:13.4.0
     environment:
+      # Demo only: open as Admin without login; the login form also works
+      # with admin / admin.
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
-      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
     volumes:
       - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/local.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/local.yaml:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards/odoo-reliability:ro
     ports:
       - "127.0.0.1:3000:3000"
+
+  # Chaos "connections": an external client that leaks idle connections
+  # (local/chaos.sh connections start|stop). Removing the container closes them
+  # cleanly; nothing is killed inside the database container.
+  chaos-connections:
+    profiles: [chaos]
+    image: postgres:16
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: odoo
+      PGPASSWORD: odoo
+      PGDATABASE: erp
+      PGAPPNAME: chaos-connections
+      CONNECTIONS: ${CHAOS_CONNECTIONS:-45}
+    entrypoint: ["sh", "-c"]
+    command:
+      - 'for i in $$(seq 1 "$$CONNECTIONS"); do (sleep 600 | psql -X -q) & done; wait'
+    init: true
+    stop_grace_period: 2s
+    logging: *logging
 
   aiops:
     profiles: [tools]

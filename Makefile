@@ -207,7 +207,7 @@ local-up: ## Build and start Odoo, PostgreSQL, Loki, Alloy, Prometheus, Grafana 
 	@curl -sf -o /dev/null http://127.0.0.1:8069/web/health && echo "ERP: http://127.0.0.1:8069  Grafana: http://127.0.0.1:3000" || { echo "ERP not healthy, see: $(LOCAL) logs erp"; exit 1; }
 
 local-down: ## Stop the local stack and delete its data volumes
-	$(LOCAL) --profile tools down --volumes
+	$(LOCAL) --profile tools --profile chaos down --volumes
 
 local-ps: ## Show the local containers
 	$(LOCAL) ps
