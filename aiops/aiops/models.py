@@ -79,6 +79,7 @@ class IncidentContext:
     collection_errors: list[str] = field(default_factory=list)
     # Anonymised text of each cited line, exactly as the analyzer saw it.
     rendered: dict[str, str] = field(default_factory=dict)
+    repeats: dict[str, int] = field(default_factory=dict)  # ref -> occurrences after dedup
 
     def line(self, ref: str) -> LogLine | None:
         return next((entry for entry in self.logs if entry.ref == ref), None)

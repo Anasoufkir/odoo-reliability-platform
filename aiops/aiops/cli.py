@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import logging
+import os
 import re
 import sys
 from datetime import UTC, datetime, timedelta
@@ -21,7 +22,7 @@ SCENARIOS = {
     "module-error": "application_error",
     "cert-expired": "tls_certificate",
 }
-CHAOS_STATE_DIR = Path("/var/lib/erp-chaos")
+CHAOS_STATE_DIR = Path(os.environ.get("AIOPS_CHAOS_STATE_DIR", "/var/lib/erp-chaos"))
 
 
 def parse_duration(text: str) -> timedelta:
@@ -88,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    if not args.verbose:
+        logging.getLogger("httpx").setLevel(logging.WARNING)
     settings = Settings()
 
     if args.command == "serve":

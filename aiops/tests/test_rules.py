@@ -41,3 +41,34 @@ def test_lock_diagnosis_lists_worker_and_blocker_pids():
     ctxmod.render(ctx, ctxmod.assign_refs(ctx, 50))
     diagnosis = guardrails.apply(rules.analyze(ctx), ctx)
     assert 87 in diagnosis.correlated_pids and 4100 in diagnosis.correlated_pids
+
+
+def test_fresh_error_burst_beats_stale_lock_line(settings):
+    """Real local run: a lock line left by the previous scenario must not win
+    over twenty fresh tracebacks of the module-error scenario."""
+    from datetime import timedelta
+
+    from aiops import pipeline
+    from aiops.models import Category, IncidentContext, LogLine
+
+    from .conftest import END, START
+
+    stale = LogLine(
+        service="postgresql",
+        timestamp=START + timedelta(seconds=10),
+        text="LOG:  process 130 still waiting for AccessShareLock on relation 16510 after 1000.074 ms",
+        pid=130,
+    )
+    burst = [
+        LogLine(
+            service="erp",
+            timestamp=END - timedelta(seconds=30 - i),
+            text="ERROR erp odoo.http: Exception during request handling. KeyError: 'chaos_missing_field'",
+            pid=17,
+            level="ERROR",
+        )
+        for i in range(20)
+    ]
+    ctx = IncidentContext(start=START, end=END, env="test", logs=[stale, *burst])
+    diagnosis, _ = pipeline.analyze(ctx, settings, use_llm=False)
+    assert diagnosis.category == Category.APPLICATION_ERROR

@@ -77,6 +77,7 @@ def render(ctx: IncidentContext, picked: list[tuple[LogLine, int]], anonymize: A
         pid = f" pid={line.pid}" if line.pid else ""
         text = anon(line.text)[:400]
         ctx.rendered[line.ref] = text
+        ctx.repeats[line.ref] = count
         out.append(f"{line.ref} [{line.service}{pid} {line.level or '-'}]{repeat} {text}")
 
     if ctx.collection_errors:

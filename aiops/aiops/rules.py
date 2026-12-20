@@ -157,8 +157,23 @@ def _metric_hints(ctx: IncidentContext) -> list[tuple[Category, str]]:
     return hints
 
 
+def _line_weights(ctx: IncidentContext) -> dict[str, float]:
+    """Weight of each rendered line: its repeat count, doubled in the second half of the window,
+    so that a burst of fresh errors outweighs one stale line left by an earlier incident."""
+    middle = ctx.start + (ctx.end - ctx.start) / 2
+    stamps = {line.ref: line.timestamp for line in ctx.logs if line.ref}
+    weights: dict[str, float] = {}
+    for ref in ctx.rendered:
+        count = ctx.repeats.get(ref, 1)
+        recent = ref in stamps and stamps[ref] >= middle
+        weights[ref] = count * (2.0 if recent else 1.0)
+    return weights
+
+
 def analyze(ctx: IncidentContext) -> Diagnosis:
     scores: dict[Category, list[Evidence]] = {}
+    weight: dict[Category, float] = {}
+    line_weights = _line_weights(ctx)
     for rule in RULES:
         for ref, text in ctx.rendered.items():
             for pattern in rule.patterns:
@@ -168,6 +183,7 @@ def analyze(ctx: IncidentContext) -> Diagnosis:
                     scores.setdefault(rule.category, []).append(
                         Evidence(ref=ref, quote=quote, why=f"matches the {rule.category.value} signature")
                     )
+                    weight[rule.category] = weight.get(rule.category, 0.0) + line_weights.get(ref, 1.0)
                     break
     hints = _metric_hints(ctx)
     for category, _ in hints:
@@ -190,10 +206,14 @@ def analyze(ctx: IncidentContext) -> Diagnosis:
             engine="rules",
         )
 
-    # Rule order encodes priority: a full disk explains lock errors, not the reverse.
+    # Score = weighted matching lines + metric hints; on a tie, rule order encodes
+    # priority (a full disk explains lock errors, not the reverse).
     order = [rule.category for rule in RULES]
     hint_count = {c: sum(1 for h, _ in hints if h == c) for c in scores}
-    best = max(scores, key=lambda c: (len(scores[c]) + 3 * hint_count[c], -order.index(c) if c in order else -99))
+    best = max(
+        scores,
+        key=lambda c: (weight.get(c, 0.0) + 3 * hint_count[c], -order.index(c) if c in order else -99),
+    )
     rule = next(r for r in RULES if r.category == best)
     evidence = scores[best][:5]
     confidence = Confidence.HIGH if evidence and hint_count[best] else Confidence.MEDIUM if evidence else Confidence.LOW
