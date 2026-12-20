@@ -5,27 +5,32 @@
 
 - name: Install base packages
   ansible.builtin.apt:
-    name: "{{ common_packages }}"
+    name: "{{ common_packages | difference(common_host_wide_packages if shared_host | bool else []) }}"
     state: present
 
 - name: Set timezone
   community.general.timezone:
     name: "{{ timezone }}"
+  when: not shared_host | bool
 
 - name: Import users tasks
   ansible.builtin.import_tasks: users.yml
 
 - name: Import SSH tasks
   ansible.builtin.import_tasks: ssh.yml
+  when: not shared_host | bool
 
 - name: Import firewall tasks
   ansible.builtin.import_tasks: firewall.yml
+  when: not shared_host | bool
 
 - name: Import fail2ban tasks
   ansible.builtin.import_tasks: fail2ban.yml
+  when: not shared_host | bool
 
 - name: Import automatic updates tasks
   ansible.builtin.import_tasks: updates.yml
+  when: not shared_host | bool
 
 - name: Apply kernel hardening sysctls
   ansible.posix.sysctl:
@@ -34,6 +39,7 @@
     sysctl_file: /etc/sysctl.d/60-erp-hardening.conf
     reload: true
   loop: "{{ common_sysctls | dict2items }}"
+  when: not shared_host | bool
   vars:
     common_sysctls:
       net.ipv4.conf.all.rp_filter: 1
@@ -56,3 +62,4 @@
     group: root
     mode: "0644"
   notify: Restart journald
+  when: not shared_host | bool

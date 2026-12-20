@@ -9,4 +9,5 @@ module "vps" {
   dns_subdomain     = var.dns_subdomain
   ssh_allowed_cidrs = var.ssh_allowed_cidrs
   manage_dns        = var.manage_dns
+  manage_firewall   = var.manage_firewall
 }

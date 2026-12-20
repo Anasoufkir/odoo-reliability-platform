@@ -78,6 +78,8 @@ make aiops-diagnose
 
 `make help` liste toutes les cibles (release, rollback, restore, chaos, AWS).
 
+**VPS qui héberge déjà d'autres services** : passez `shared_host: true`, lancez `make preflight` (lecture seule) et suivez [docs/shared-vps.md](docs/shared-vps.md) avant `make up`.
+
 **Sans VPS**, tout tourne en local avec Docker ([docs/local-demo.md](docs/local-demo.md)) :
 
 ```bash
@@ -166,6 +168,8 @@ make up
 make chaos-lock
 make aiops-diagnose
 ```
+
+**VPS already running other services**: set `shared_host: true`, run `make preflight` (read-only) and follow [docs/shared-vps.md](docs/shared-vps.md) before `make up`.
 
 Without a VPS, everything runs locally with Docker: `make local-up`, `make local-chaos-lock`, `make local-diagnose SCENARIO=lock` ([docs/local-demo.md](docs/local-demo.md)).
 

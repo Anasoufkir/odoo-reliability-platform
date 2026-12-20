@@ -16,6 +16,11 @@ common_packages:
   - unattended-upgrades
   - needrestart
 
+# Packages that change the behaviour of the whole host; not installed when
+# shared_host is true (fail2ban enables an sshd jail as soon as installed).
+common_host_wide_packages: [fail2ban, ufw, unattended-upgrades, needrestart]
+shared_host: false
+
 common_ssh_port: 22
 common_ufw_allowed_tcp_ports: [22, 80, 443]
 common_unattended_reboot: false

@@ -1,27 +1,43 @@
-- name: Create apt keyrings directory
-  ansible.builtin.file:
-    path: /etc/apt/keyrings
-    state: directory
-    mode: "0755"
+- name: Check whether Docker is already installed
+  ansible.builtin.stat:
+    path: /usr/bin/docker
+  register: docker_binary
 
-- name: Add Docker GPG key
-  ansible.builtin.get_url:
-    url: https://download.docker.com/linux/ubuntu/gpg
-    dest: /etc/apt/keyrings/docker.asc
-    mode: "0644"
+# On a shared host an existing Docker (docker.io or docker-ce) is kept as it
+# is: no package swap, no daemon.json rewrite, no restart.
+- name: Install Docker from the Docker repository
+  when: not (shared_host | bool and docker_binary.stat.exists)
+  block:
+    - name: Create apt keyrings directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
 
-- name: Add Docker repository
-  ansible.builtin.apt_repository:
-    repo: >-
-      deb [arch={{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }} signed-by=/etc/apt/keyrings/docker.asc]
-      https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable
-    filename: docker
-    state: present
+    - name: Add Docker GPG key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: "0644"
 
-- name: Install Docker
+    - name: Add Docker repository
+      ansible.builtin.apt_repository:
+        repo: >-
+          deb [arch={{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }} signed-by=/etc/apt/keyrings/docker.asc]
+          https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable
+        filename: docker
+        state: present
+
+    - name: Install Docker
+      ansible.builtin.apt:
+        name: "{{ docker_packages }}"
+        state: present
+
+- name: Install the Docker SDK for Python next to the existing Docker
   ansible.builtin.apt:
-    name: "{{ docker_packages }}"
+    name: python3-docker
     state: present
+  when: shared_host | bool and docker_binary.stat.exists
 
 - name: Configure Docker daemon
   ansible.builtin.copy:
@@ -40,6 +56,7 @@
       no-new-privileges: true
       userland-proxy: false
   notify: Restart docker
+  when: not shared_host | bool
 
 - name: Enable Docker
   ansible.builtin.service:

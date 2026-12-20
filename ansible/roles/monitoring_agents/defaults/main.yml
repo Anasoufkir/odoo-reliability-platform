@@ -38,5 +38,5 @@ monitoring_agents_exporters:
     groups: []
     args: >-
       --web.listen-address=127.0.0.1:9113
-      --nginx.scrape-uri=http://127.0.0.1:8080/stub_status
+      --nginx.scrape-uri=http://127.0.0.1:{{ nginx_stub_status_port | default(8080) }}/stub_status
     environment: {}

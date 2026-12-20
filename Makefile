@@ -143,8 +143,11 @@ tf-output: ## Show Terraform outputs
 
 ##@ Platform (VPS)
 
-.PHONY: up ansible-site release rollback backup restore grafana-apply aiops-diagnose seal-secrets exposure-report
+.PHONY: up preflight ansible-site release rollback backup restore grafana-apply aiops-diagnose seal-secrets exposure-report
 up: tf-plan tf-apply ansible-site ## Provision and configure the full environment (TF-01 + AN-02)
+
+preflight: ## Read-only check before the first deployment on a VPS that already runs other services
+	$(PLAYBOOK) playbooks/preflight.yml
 
 ansible-site: ## Configure the VPS (AN-02)
 	$(PLAYBOOK) playbooks/site.yml

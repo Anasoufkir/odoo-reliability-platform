@@ -1,0 +1,104 @@
+# Read-only check before the first site.yml on a VPS that already runs other
+# services (docs/shared-vps.md). Changes nothing on the host.
+#   make preflight
+- name: Check that the platform can share this host
+  hosts: erp
+  become: true
+  gather_facts: true
+  vars:
+    # Ports the platform listens on (all on 127.0.0.1 except 80/443).
+    preflight_ports:
+      - { port: "5432", what: PostgreSQL (role postgresql) }
+      - { port: "8069", what: Odoo HTTP }
+      - { port: "8072", what: Odoo websocket }
+      - { port: "{{ nginx_stub_status_port | default(8080) }}", what: Nginx stub_status }
+      - { port: "3000", what: Grafana }
+      - { port: "3100", what: Loki }
+      - { port: "9090", what: Prometheus }
+      - { port: "9093", what: Alertmanager }
+      - { port: "9095", what: AIOps webhook }
+      - { port: "9100", what: node_exporter }
+      - { port: "9113", what: nginx-prometheus-exporter }
+      - { port: "9115", what: blackbox_exporter }
+      - { port: "9187", what: postgres_exporter }
+      - { port: "12345", what: Alloy }
+  tasks:
+    - name: List listening TCP sockets
+      ansible.builtin.command: ss -Hltnp
+      register: preflight_ss
+      changed_when: false
+
+    - name: Look for existing services
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /usr/bin/docker
+        - /usr/sbin/nginx
+        - /usr/lib/postgresql
+        - /etc/letsencrypt/live/{{ erp_fqdn }}
+        - /usr/local/bin/k3s
+      register: preflight_paths
+
+    - name: Read UFW status
+      ansible.builtin.command: ufw status
+      register: preflight_ufw
+      changed_when: false
+      failed_when: false
+
+    - name: Resolve the ERP name
+      ansible.builtin.command: getent ahostsv4 {{ erp_fqdn }}
+      register: preflight_dns
+      changed_when: false
+      failed_when: false
+
+    - name: Build the report
+      ansible.builtin.set_fact:
+        preflight_busy: >-
+          {{ preflight_ports | selectattr('port', 'in', preflight_listening) | list }}
+        preflight_busy_text: >-
+          {{ preflight_ports | selectattr('port', 'in', preflight_listening)
+             | map(attribute='port') | zip(preflight_ports | selectattr('port', 'in', preflight_listening)
+             | map(attribute='what')) | map('join', ' = ') | list }}
+        preflight_web: "{{ preflight_ss.stdout_lines | select('search', ':(80|443) ') | list }}"
+        preflight_found: >-
+          {{ preflight_paths.results | selectattr('stat.exists') | map(attribute='item') | list }}
+      vars:
+        preflight_listening: >-
+          {{ preflight_ss.stdout_lines
+             | map('regex_search', '\S+:(\d+)\s', '\1') | select | map('first') | list }}
+
+    - name: Show the report
+      vars:
+        preflight_dns_ips: "{{ preflight_dns.stdout_lines | map('split') | map('first') | unique | list }}"
+      ansible.builtin.debug:
+        msg:
+          - "shared_host = {{ shared_host | default(false) }}"
+          - "Ports already in use that the platform needs: {{ preflight_busy_text or 'none' }}"
+          - "Who listens on 80/443: {{ preflight_web or 'nobody' }}"
+          - "Already installed: {{ preflight_found or 'nothing relevant' }}"
+          - "UFW: {{ preflight_ufw.stdout_lines[0] | default('not installed') }}"
+          - "{{ erp_fqdn }} resolves to: {{ preflight_dns_ips or 'nothing yet' }} (host: {{ ansible_default_ipv4.address | default('?') }})"
+
+    - name: Stop if the host is shared but shared_host is false
+      ansible.builtin.assert:
+        that: shared_host | default(false) | bool or (preflight_busy | length == 0 and preflight_web | length == 0)
+        fail_msg: >-
+          Other services run here. Set shared_host: true in the inventory
+          (docs/shared-vps.md) before running site.yml.
+        quiet: true
+
+    - name: Stop on port conflicts
+      ansible.builtin.assert:
+        that: preflight_busy | length == 0
+        fail_msg: >-
+          These ports are taken: {{ preflight_busy | map(attribute='port') | join(', ') }}.
+          Do not run site.yml yet; see docs/shared-vps.md, "Port conflicts".
+        quiet: true
+
+    - name: Stop if something other than Nginx serves 80/443
+      ansible.builtin.assert:
+        that: preflight_web | reject('search', '"nginx"') | list | length == 0
+        fail_msg: >-
+          Ports 80/443 belong to another proxy ({{ preflight_web | join(' | ') }}).
+          Route erp.* through it instead; see docs/shared-vps.md, "Another reverse proxy".
+        quiet: true

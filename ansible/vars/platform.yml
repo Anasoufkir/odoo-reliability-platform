@@ -14,3 +14,8 @@ erp_container_name: erp
 erp_http_port: 8069
 backup_dir: /var/backups/erp
 timezone: Etc/UTC
+
+# true on a VPS that already hosts other services (docs/shared-vps.md): the
+# roles then leave the host-wide settings alone (SSH, UFW, fail2ban, sysctls,
+# automatic updates, timezone, Docker daemon, Nginx default site).
+shared_host: false

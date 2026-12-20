@@ -1,5 +1,7 @@
 # {{ ansible_managed }}
+{% if not shared_host | bool %}
 server_tokens off;
+{% endif %}
 
 # JSON access log parsed by Alloy into SLI metrics (OB-03) and Loki.
 log_format erp_json escape=json
@@ -27,7 +29,7 @@ upstream erp_gevent {
 
 # Metrics for nginx-prometheus-exporter, local only.
 server {
-  listen 127.0.0.1:8080;
+  listen 127.0.0.1:{{ nginx_stub_status_port }};
   location /stub_status {
     stub_status;
     allow 127.0.0.1;

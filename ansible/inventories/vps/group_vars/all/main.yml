@@ -6,6 +6,10 @@ erp_fqdn: erp.anasoufkir.com
 erp_image: ghcr.io/anasoufkir/odoo-reliability-platform/erp
 erp_image_tag: "18.0"
 
+# true if this VPS already runs other services: run `make preflight` first and
+# read docs/shared-vps.md.
+shared_host: false
+
 # vm = Docker container behind Nginx (default); k8s = k3s + ArgoCD.
 deployment_mode: vm
 

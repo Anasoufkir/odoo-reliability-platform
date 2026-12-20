@@ -5,3 +5,5 @@ dns_subdomain     = "erp"
 ssh_allowed_cidrs = ["203.0.113.10/32"]
 # false if the DNS zone is not hosted at OVHcloud (create the A record by hand)
 manage_dns        = true
+# false on a VPS that already hosts other services (docs/shared-vps.md)
+manage_firewall   = true

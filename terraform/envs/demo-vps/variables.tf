@@ -27,6 +27,12 @@ variable "ssh_allowed_cidrs" {
   default     = ["0.0.0.0/0"]
 }
 
+variable "manage_firewall" {
+  description = "Manage the OVHcloud edge firewall of the VPS IP. Set to false on a VPS shared with other services: its final deny-all rule would block their ports."
+  type        = bool
+  default     = true
+}
+
 variable "manage_dns" {
   description = "Create the A record in the OVHcloud DNS zone. Set to false when the zone is hosted elsewhere."
   type        = bool

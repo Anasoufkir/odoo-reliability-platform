@@ -14,7 +14,8 @@
   ansible.posix.authorized_key:
     user: "{{ item.name }}"
     key: "{{ item.ssh_keys | join('\n') }}"
-    exclusive: true
+    # On a shared host, add the key without removing the keys already there.
+    exclusive: "{{ not (shared_host | bool) }}"
   loop: "{{ admin_users }}"
   loop_control:
     label: "{{ item.name }}"
