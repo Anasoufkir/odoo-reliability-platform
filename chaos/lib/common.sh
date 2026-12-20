@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Shared helpers for the chaos scenarios (AI-07).
+# Every scenario: <name>.sh start|stop|status, idempotent, auto-stopped
+# after CHAOS_MAX_DURATION by a transient systemd timer.
+
+set -euo pipefail
+
+CHAOS_STATE_DIR="${CHAOS_STATE_DIR:-/var/lib/erp-chaos}"
+CHAOS_MAX_DURATION="${CHAOS_MAX_DURATION:-15min}"
+CHAOS_LOG="${CHAOS_LOG:-/var/log/erp-chaos.log}"
+ERP_DB="${ERP_DB:-erp}"
+ERP_CONTAINER="${ERP_CONTAINER:-erp}"
+CHAOS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+log() {
+  local message
+  message="$(date -u +%Y-%m-%dT%H:%M:%SZ) chaos[${SCENARIO}] $*"
+  echo "${message}"
+  echo "${message}" >>"${CHAOS_LOG}"
+}
+
+die() {
+  log "ERROR: $*"
+  exit 1
+}
+
+require_root() {
+  [[ ${EUID} -eq 0 ]] || die "must run as root"
+}
+
+is_started() {
+  [[ -f "${CHAOS_STATE_DIR}/${SCENARIO}.started" ]]
+}
+
+mark_started() {
+  install -d -m 0755 "${CHAOS_STATE_DIR}"
+  date +%s.%N >"${CHAOS_STATE_DIR}/${SCENARIO}.started"
+  local unit="erp-chaos-autostop-${SCENARIO}"
+  systemctl stop "${unit}.timer" >/dev/null 2>&1 || true
+  systemd-run --quiet --unit "${unit}" --on-active="${CHAOS_MAX_DURATION}" \
+    "${CHAOS_DIR}/${SCENARIO}.sh" stop
+  log "started, auto-stop in ${CHAOS_MAX_DURATION}"
+}
+
+mark_stopped() {
+  if is_started; then
+    local started now
+    started="$(cat "${CHAOS_STATE_DIR}/${SCENARIO}.started")"
+    now="$(date +%s.%N)"
+    log "stopped after $(awk -v a="${started}" -v b="${now}" 'BEGIN { printf "%.0f", b - a }') s"
+    mv "${CHAOS_STATE_DIR}/${SCENARIO}.started" "${CHAOS_STATE_DIR}/${SCENARIO}.last"
+  fi
+  systemctl stop "erp-chaos-autostop-${SCENARIO}.timer" >/dev/null 2>&1 || true
+}
+
+status_line() {
+  if is_started; then
+    echo "${SCENARIO}: running since $(date -u -d "@$(cut -d. -f1 "${CHAOS_STATE_DIR}/${SCENARIO}.started")" +%H:%M:%SZ)"
+  else
+    echo "${SCENARIO}: not running"
+  fi
+}
+
+psql_admin() {
+  runuser -u postgres -- psql -X -v ON_ERROR_STOP=1 -At -d "${ERP_DB}" "$@"
+}
+
+erp_url() {
+  echo "https://${ERP_FQDN:?ERP_FQDN is required (exported by chaos.yml)}"
+}
+
+dispatch() {
+  require_root
+  case "${1:-}" in
+    start)
+      if is_started; then
+        log "already running"
+        exit 0
+      fi
+      scenario_start
+      mark_started
+      ;;
+    stop)
+      scenario_stop
+      mark_stopped
+      ;;
+    status)
+      status_line
+      scenario_status
+      ;;
+    *)
+      echo "usage: $0 start|stop|status" >&2
+      exit 2
+      ;;
+  esac
+}
