@@ -1,0 +1,24 @@
+extends: default
+
+ignore: |
+  .terraform/
+  k8s/charts/*/templates/
+  rendered/
+  .pip-cache/
+  .trivycache/
+
+rules:
+  document-start: disable
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false
+  line-length:
+    max: 160
+    level: warning
+  comments:
+    min-spaces-from-content: 1
+  braces:
+    max-spaces-inside: 1
+  indentation:
+    spaces: 2
+    indent-sequences: consistent
