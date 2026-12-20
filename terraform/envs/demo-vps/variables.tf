@@ -1,0 +1,28 @@
+variable "ovh_endpoint" {
+  description = "OVHcloud API endpoint."
+  type        = string
+  default     = "ovh-eu"
+}
+
+variable "vps_service_name" {
+  description = "Service name of the existing VPS (vps-xxxx.vps.ovh.net)."
+  type        = string
+}
+
+variable "dns_zone" {
+  description = "DNS zone hosted at OVHcloud."
+  type        = string
+  default     = "anasoufkir.com"
+}
+
+variable "dns_subdomain" {
+  description = "Sub-domain of the ERP."
+  type        = string
+  default     = "erp"
+}
+
+variable "ssh_allowed_cidrs" {
+  description = "IPv4 CIDRs allowed to reach SSH."
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
