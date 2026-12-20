@@ -1,0 +1,52 @@
+# promtool test rules observability/prometheus/tests/rules_test.yml
+rule_files:
+  - ../rules/slo.yml
+  - ../rules/alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fast burn fires when 5 % of requests fail
+    interval: 1m
+    input_series:
+      - series: 'erp_http_requests_total{status_class="2xx"}'
+        values: "0+950x90"
+      - series: 'erp_http_requests_total{status_class="5xx"}'
+        values: "0+50x90"
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: ErpErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              service: erp
+            exp_annotations:
+              summary: "ERP burns its error budget 14x too fast (1 h window: 50x)"
+              runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/erp-error-budget-burn.md
+
+  - name: no burn alert on healthy traffic
+    interval: 1m
+    input_series:
+      - series: 'erp_http_requests_total{status_class="2xx"}'
+        values: "0+1000x90"
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: ErpErrorBudgetFastBurn
+        exp_alerts: []
+
+  - name: backup older than 26 hours
+    interval: 1m
+    input_series:
+      - series: 'erp_backup_last_success_timestamp_seconds{label="daily"}'
+        values: "0x1800"
+    alert_rule_test:
+      - eval_time: 28h
+        alertname: BackupTooOld
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              service: backup
+              label: daily
+            exp_annotations:
+              summary: "No successful daily backup for 1d 4h 0m 0s"
+              runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/backup-failed.md

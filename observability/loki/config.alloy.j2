@@ -1,0 +1,195 @@
+// {{ ansible_managed }}
+// OB-02: logs of the ERP, PostgreSQL and Nginx to Loki with the labels
+// service, env and pid; SLI counters derived from the Nginx JSON log.
+// Replaces Promtail (end of life since 2026-03-02).
+
+// ------------------------------------------------------------------
+// Nginx: JSON access log -> SLI metrics (OB-03) + Loki
+// ------------------------------------------------------------------
+local.file_match "nginx" {
+  path_targets = [{
+    __path__ = "/var/log/nginx/erp_access.json.log",
+    service  = "nginx",
+    env      = "{{ env_name }}",
+  }]
+}
+
+loki.source.file "nginx" {
+  targets    = local.file_match.nginx.targets
+  forward_to = [loki.process.nginx.receiver]
+}
+
+loki.process "nginx" {
+  stage.json {
+    expressions = { status = "status", request_time = "request_time", uri = "uri" }
+  }
+
+  stage.template {
+    source   = "status_class"
+    template = "{{ '{{' }} printf \"%.1sxx\" .status {{ '}}' }}"
+  }
+
+  stage.labels {
+    values = { status_class = "" }
+  }
+
+  stage.metrics {
+    metric.counter {
+      name              = "erp_http_requests_total"
+      description       = "ERP HTTP requests seen by Nginx"
+      prefix            = ""
+      match_all         = true
+      action            = "inc"
+      max_idle_duration = "24h"
+    }
+
+    metric.histogram {
+      name              = "erp_http_request_duration_seconds"
+      description       = "ERP request duration seen by Nginx"
+      prefix            = ""
+      source            = "request_time"
+      buckets           = [0.1, 0.25, 0.5, 1, 2, 5, 10]
+      max_idle_duration = "24h"
+    }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+// ------------------------------------------------------------------
+// Nginx error log (level info): only TLS handshake failures and
+// upstream errors are kept, the rest (keepalive closes...) is dropped.
+// ------------------------------------------------------------------
+local.file_match "nginx_error" {
+  path_targets = [{
+    __path__ = "/var/log/nginx/erp_error.log",
+    service  = "nginx",
+    stream   = "error",
+    env      = "{{ env_name }}",
+  }]
+}
+
+loki.source.file "nginx_error" {
+  targets    = local.file_match.nginx_error.targets
+  forward_to = [loki.process.nginx_error.receiver]
+}
+
+loki.process "nginx_error" {
+  stage.match {
+    selector = "{service=\"nginx\"} !~ \"SSL|certificate|upstream|crit|emerg|alert\""
+    action   = "drop"
+  }
+
+  stage.regex {
+    expression = "^\\S+ \\S+ \\[(?P<level>[a-z]+)\\]"
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+// ------------------------------------------------------------------
+// PostgreSQL: "<ts> [<pid>] <user>@<db> app=<application_name> <LEVEL>:"
+// ------------------------------------------------------------------
+local.file_match "postgresql" {
+  path_targets = [{
+    __path__ = "/var/log/postgresql/postgresql-*-main.log",
+    service  = "postgresql",
+    env      = "{{ env_name }}",
+  }]
+}
+
+loki.source.file "postgresql" {
+  targets    = local.file_match.postgresql.targets
+  forward_to = [loki.process.postgresql.receiver]
+}
+
+loki.process "postgresql" {
+  stage.multiline {
+    firstline     = "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"
+    max_wait_time = "3s"
+  }
+
+  stage.regex {
+    expression = "^\\S+ \\S+ \\S+ \\[(?P<pid>\\d+)\\] (?:(?P<user>\\S+)@(?P<db>\\S+) app=(?P<app>\\S*) )?(?P<level>[A-Z]+\\d?):"
+  }
+
+  stage.labels {
+    values = { pid = "", level = "" }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+// ------------------------------------------------------------------
+// Odoo container: "<date> <time> <pid> <LEVEL> <db> <logger>: <message>"
+// ------------------------------------------------------------------
+discovery.docker "erp" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "name"
+    values = ["erp"]
+  }
+}
+
+discovery.relabel "erp" {
+  targets = discovery.docker.erp.targets
+
+  rule {
+    target_label = "service"
+    replacement  = "erp"
+  }
+
+  rule {
+    target_label = "env"
+    replacement  = "{{ env_name }}"
+  }
+}
+
+loki.source.docker "erp" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.erp.output
+  forward_to = [loki.process.erp.receiver]
+}
+
+loki.process "erp" {
+  stage.multiline {
+    firstline     = "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"
+    max_wait_time = "3s"
+  }
+
+  stage.regex {
+    expression = "^\\S+ \\S+ (?P<pid>\\d+) (?P<level>[A-Z]+) (?P<db>\\S+) (?P<logger>[^:]+):"
+  }
+
+  stage.labels {
+    values = { pid = "", level = "" }
+  }
+
+  stage.match {
+    selector = "{level=~\"ERROR|CRITICAL\"}"
+
+    stage.metrics {
+      metric.counter {
+        name              = "erp_odoo_log_errors_total"
+        description       = "Odoo ERROR and CRITICAL log lines"
+        prefix            = ""
+        match_all         = true
+        action            = "inc"
+        max_idle_duration = "24h"
+      }
+    }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://127.0.0.1:3100/loki/api/v1/push"
+  }
+}

@@ -1,0 +1,84 @@
+# OB-03 / OB-04 / OB-05: SLIs, SLO 99.9 % over 30 days, error budget and
+# multi-window burn-rate alerts.
+#
+# SLI availability = share of ERP HTTP requests that are not 5xx.
+# SLI latency      = share of ERP HTTP requests served in under 2 s (p95 target).
+# Error budget     = 0.1 % of requests over 30 days (about 43 min of full outage).
+#
+# erp_http_requests_total and erp_http_request_duration_seconds are
+# produced by Grafana Alloy from the Nginx JSON access log.
+groups:
+  - name: erp-slo-recording
+    interval: 30s
+    rules:
+      - record: erp:slo:objective
+        expr: vector(0.999)
+
+      - record: erp:http_requests:rate5m
+        expr: sum(rate(erp_http_requests_total[5m]))
+      - record: erp:http_errors:rate5m
+        expr: sum(rate(erp_http_requests_total{status_class="5xx"}[5m])) or vector(0)
+
+      - record: erp:sli_error_ratio:rate5m
+        expr: erp:http_errors:rate5m / clamp_min(erp:http_requests:rate5m, 1e-9)
+      - record: erp:sli_error_ratio:rate30m
+        expr: (sum(rate(erp_http_requests_total{status_class="5xx"}[30m])) or vector(0)) / clamp_min(sum(rate(erp_http_requests_total[30m])), 1e-9)
+      - record: erp:sli_error_ratio:rate1h
+        expr: (sum(rate(erp_http_requests_total{status_class="5xx"}[1h])) or vector(0)) / clamp_min(sum(rate(erp_http_requests_total[1h])), 1e-9)
+      - record: erp:sli_error_ratio:rate6h
+        expr: (sum(rate(erp_http_requests_total{status_class="5xx"}[6h])) or vector(0)) / clamp_min(sum(rate(erp_http_requests_total[6h])), 1e-9)
+      - record: erp:sli_error_ratio:rate30d
+        expr: (sum(increase(erp_http_requests_total{status_class="5xx"}[30d])) or vector(0)) / clamp_min(sum(increase(erp_http_requests_total[30d])), 1e-9)
+
+      - record: erp:sli_availability:ratio30d
+        expr: 1 - erp:sli_error_ratio:rate30d
+
+      - record: erp:error_budget:remaining_ratio
+        expr: 1 - (erp:sli_error_ratio:rate30d / (1 - 0.999))
+
+      - record: erp:burn_rate:1h
+        expr: erp:sli_error_ratio:rate1h / (1 - 0.999)
+      - record: erp:burn_rate:6h
+        expr: erp:sli_error_ratio:rate6h / (1 - 0.999)
+
+      - record: erp:http_request_duration_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(erp_http_request_duration_seconds_bucket[5m])))
+      - record: erp:sli_latency_good_ratio:rate5m
+        expr: >-
+          sum(rate(erp_http_request_duration_seconds_bucket{le="2"}[5m]))
+          / clamp_min(sum(rate(erp_http_request_duration_seconds_count[5m])), 1e-9)
+
+  - name: erp-slo-alerts
+    rules:
+      # Fast burn: 2 % of the monthly budget in 1 h (burn rate 14.4),
+      # confirmed on the short window so the alert resets quickly.
+      - alert: ErpErrorBudgetFastBurn
+        expr: erp:burn_rate:1h > 14.4 and erp:sli_error_ratio:rate5m > (14.4 * (1 - 0.999))
+        for: 2m
+        labels:
+          severity: page
+          service: erp
+        annotations:
+          summary: "ERP burns its error budget 14x too fast (1 h window: {{ $value | humanize }}x)"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/erp-error-budget-burn.md
+
+      # Slow burn: 5 % of the budget in 6 h (burn rate 6).
+      - alert: ErpErrorBudgetSlowBurn
+        expr: erp:burn_rate:6h > 6 and erp:sli_error_ratio:rate30m > (6 * (1 - 0.999))
+        for: 15m
+        labels:
+          severity: ticket
+          service: erp
+        annotations:
+          summary: "ERP burns its error budget 6x too fast (6 h window: {{ $value | humanize }}x)"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/erp-error-budget-burn.md
+
+      - alert: ErpLatencyP95High
+        expr: erp:http_request_duration_seconds:p95_5m > 2
+        for: 10m
+        labels:
+          severity: ticket
+          service: erp
+        annotations:
+          summary: "ERP p95 latency is {{ $value | humanizeDuration }} (target < 2 s)"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/erp-latency.md

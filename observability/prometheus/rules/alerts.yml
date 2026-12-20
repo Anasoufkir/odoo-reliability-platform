@@ -1,0 +1,161 @@
+# Symptom and cause alerts. Every alert links to a runbook (docs/runbooks).
+groups:
+  - name: erp-availability
+    rules:
+      - alert: ErpDown
+        expr: probe_success{job="blackbox-http"} == 0
+        for: 2m
+        labels:
+          severity: page
+          service: erp
+        annotations:
+          summary: "ERP health endpoint unreachable from the probe ({{ $labels.instance }})"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/erp-down.md
+
+      - alert: ErpErrorLogsSpike
+        expr: sum(rate(erp_odoo_log_errors_total[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: page
+          service: erp
+        annotations:
+          summary: "Odoo logs {{ $value | humanize }} ERROR lines per second"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/erp-error-logs.md
+
+      - alert: TlsCertificateExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry{job="blackbox-http"} - time() < 14 * 86400
+        for: 1h
+        labels:
+          severity: ticket
+          service: nginx
+        annotations:
+          summary: "TLS certificate for {{ $labels.instance }} expires in {{ $value | humanizeDuration }}"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/tls-certificate.md
+
+      - alert: TlsCertificateInvalid
+        expr: probe_success{job="blackbox-http"} == 0 and on(instance) probe_http_ssl{job="blackbox-http"} == 0
+        for: 2m
+        labels:
+          severity: page
+          service: nginx
+        annotations:
+          summary: "TLS handshake fails for {{ $labels.instance }} (expired or invalid certificate)"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/tls-certificate.md
+
+  - name: postgresql
+    rules:
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: page
+          service: postgresql
+        annotations:
+          summary: "postgres_exporter cannot reach PostgreSQL"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/postgres-down.md
+
+      - alert: PostgresConnectionsSaturated
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.85
+        for: 2m
+        labels:
+          severity: page
+          service: postgresql
+        annotations:
+          summary: "PostgreSQL uses {{ $value | humanizePercentage }} of max_connections"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/postgres-connections.md
+
+      - alert: PostgresIdleInTransaction
+        expr: max(pg_stat_activity_max_tx_duration{state="idle in transaction"}) > 120
+        for: 1m
+        labels:
+          severity: page
+          service: postgresql
+        annotations:
+          summary: "A transaction has been idle for {{ $value | humanizeDuration }} and may hold locks"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/postgres-locks.md
+
+      - alert: PostgresLongActiveQuery
+        expr: max(pg_stat_activity_max_tx_duration{state="active"}) > 300
+        for: 2m
+        labels:
+          severity: ticket
+          service: postgresql
+        annotations:
+          summary: "A query has been running for {{ $value | humanizeDuration }}"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/postgres-locks.md
+
+  - name: host
+    rules:
+      - alert: HostDiskAlmostFull
+        expr: |
+          (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}
+            / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs"}) < 0.10
+        for: 2m
+        labels:
+          severity: page
+          service: node
+        annotations:
+          summary: "{{ $labels.mountpoint }} has {{ $value | humanizePercentage }} free"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/host-disk-full.md
+
+      - alert: HostDiskWillFillIn4Hours
+        expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs"}[1h], 4 * 3600) < 0
+        for: 15m
+        labels:
+          severity: ticket
+          service: node
+        annotations:
+          summary: "{{ $labels.mountpoint }} will be full within 4 hours at the current rate"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/host-disk-full.md
+
+      - alert: HostMemoryPressure
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.08
+        for: 5m
+        labels:
+          severity: ticket
+          service: node
+        annotations:
+          summary: "Only {{ $value | humanizePercentage }} memory available"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/host-memory.md
+
+      - alert: TargetDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: ticket
+          service: monitoring
+        annotations:
+          summary: "Scrape target {{ $labels.job }} ({{ $labels.instance }}) is down"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/target-down.md
+
+  - name: backup
+    rules:
+      - alert: BackupFailed
+        expr: erp_backup_success{label="daily"} == 0
+        for: 5m
+        labels:
+          severity: ticket
+          service: backup
+        annotations:
+          summary: "The last daily ERP backup failed"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/backup-failed.md
+
+      - alert: BackupTooOld
+        expr: time() - erp_backup_last_success_timestamp_seconds{label="daily"} > 26 * 3600
+        for: 10m
+        labels:
+          severity: ticket
+          service: backup
+        annotations:
+          summary: "No successful daily backup for {{ $value | humanizeDuration }}"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/backup-failed.md
+
+      - alert: RestoreTestFailed
+        expr: erp_backup_restore_test_success == 0
+        for: 5m
+        labels:
+          severity: ticket
+          service: backup
+        annotations:
+          summary: "The weekly restore test failed: backups may not be restorable"
+          runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/backup-restore-test.md
