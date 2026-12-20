@@ -1,0 +1,5 @@
+# Updated by CI on the default branch (CI-02): ArgoCD deploys the new tag.
+image:
+  tag: "18.0-1"
+ingress:
+  host: erp.anasoufkir.com

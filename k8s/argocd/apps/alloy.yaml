@@ -1,0 +1,73 @@
+# OB-02 (Helm variant): pod logs to Loki with service, env and pid labels.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alloy
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: alloy
+    targetRevision: 1.17.0
+    helm:
+      valuesObject:
+        alloy:
+          configMap:
+            content: |
+              discovery.kubernetes "pods" {
+                role = "pod"
+              }
+
+              discovery.relabel "pods" {
+                targets = discovery.kubernetes.pods.targets
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace"]
+                  regex         = "erp"
+                  action        = "keep"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_component"]
+                  target_label  = "service"
+                }
+                rule {
+                  target_label = "env"
+                  replacement  = "demo-k8s"
+                }
+              }
+
+              loki.source.kubernetes "pods" {
+                targets    = discovery.relabel.pods.output
+                forward_to = [loki.process.erp.receiver]
+              }
+
+              loki.process "erp" {
+                stage.regex {
+                  expression = "^(?:\\S+ \\S+ (?P<odoo_pid>\\d+) (?P<odoo_level>[A-Z]+) |\\S+ \\S+ \\S+ \\[(?P<pg_pid>\\d+)\\])"
+                }
+                stage.template {
+                  source   = "pid"
+                  template = "{{ if .odoo_pid }}{{ .odoo_pid }}{{ else }}{{ .pg_pid }}{{ end }}"
+                }
+                stage.labels {
+                  values = { pid = "" }
+                }
+                forward_to = [loki.write.default.receiver]
+              }
+
+              loki.write "default" {
+                endpoint {
+                  url = "http://loki-gateway.monitoring.svc/loki/api/v1/push"
+                }
+              }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

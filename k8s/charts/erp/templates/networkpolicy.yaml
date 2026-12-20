@@ -1,0 +1,58 @@
+{{- if .Values.networkPolicy.enabled }}
+# Odoo: only the ingress controller reaches the HTTP and websocket ports.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "erp.fullname" . }}-odoo
+  labels:
+    {{- include "erp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "erp.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressNamespace }}
+      ports:
+        - port: 8069
+        - port: 8072
+---
+# PostgreSQL: only the Odoo pods and the database update job.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "erp.fullname" . }}-db
+  labels:
+    {{- include "erp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "erp.dbSelectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: erp
+              app.kubernetes.io/instance: {{ .Release.Name }}
+      ports:
+        - port: 5432
+---
+# Database update job: no inbound traffic.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "erp.fullname" . }}-db-update
+  labels:
+    {{- include "erp.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: erp
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: db-update
+  policyTypes: [Ingress]
+{{- end }}

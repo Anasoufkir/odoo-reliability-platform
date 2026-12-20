@@ -1,0 +1,74 @@
+image:
+  repository: registry.gitlab.com/anasoufkir/odoo-reliability-platform/erp
+  tag: "18.0-1"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Secret holding the full odoo.conf (sealed with Sealed Secrets, K8-05).
+odooConfigSecret: erp-odoo-conf
+database: erp
+initModules: base,web,erp_ops_health
+
+replicaCount: 1
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 768Mi
+  limits:
+    cpu: "1"
+    memory: 1536Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+persistence:
+  # Filestore. On single-node k3s, local-path RWO volumes can be shared by
+  # pods on the same node; on EKS use EFS (RWX) before scaling out.
+  size: 10Gi
+  storageClass: ""
+  accessMode: ReadWriteOnce
+
+ingress:
+  enabled: true
+  className: traefik
+  host: erp.anasoufkir.com
+  tlsSecretName: erp-tls
+  clusterIssuer: letsencrypt
+  annotations: {}
+
+postgresql:
+  enabled: true
+  image: postgres:16
+  # Secret with key POSTGRES_PASSWORD (sealed, K8-05).
+  passwordSecret: erp-db
+  user: odoo
+  storage: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+
+podSecurityContext:
+  runAsNonRoot: true
+  fsGroup: 101
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+networkPolicy:
+  enabled: true
+  # Namespace of the ingress controller (Traefik is in kube-system on k3s).
+  ingressNamespace: kube-system

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: erp
+description: Odoo Community ERP with PostgreSQL 16 for Odoo Reliability Platform (K8-03)
+type: application
+version: 0.1.0
+appVersion: "18.0"
+keywords: [odoo, erp, postgresql]
+maintainers:
+  - name: Anas Oufkir
