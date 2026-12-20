@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+[Unit]
+Description=ERP PostgreSQL and filestore backup (BK-01)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/erp-backup/backup.env
+ExecStart=/usr/local/sbin/erp-backup --label daily
+Nice=10
+IOSchedulingClass=idle

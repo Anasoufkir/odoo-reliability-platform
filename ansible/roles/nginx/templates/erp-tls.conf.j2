@@ -1,0 +1,8 @@
+# {{ ansible_managed }}
+{% if nginx_tls_self_signed %}
+ssl_certificate /etc/ssl/certs/ssl-cert-snakeoil.pem;
+ssl_certificate_key /etc/ssl/private/ssl-cert-snakeoil.key;
+{% else %}
+ssl_certificate /etc/letsencrypt/live/{{ erp_fqdn }}/fullchain.pem;
+ssl_certificate_key /etc/letsencrypt/live/{{ erp_fqdn }}/privkey.pem;
+{% endif %}

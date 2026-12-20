@@ -1,0 +1,42 @@
+monitoring_agents_arch: "{{ 'arm64' if ansible_architecture == 'aarch64' else 'amd64' }}"
+monitoring_agents_textfile_dir: /var/lib/node_exporter/textfile
+monitoring_agents_pg_exporter_base: https://github.com/prometheus-community/postgres_exporter/releases/download/v0.21.1
+
+monitoring_agents_exporters:
+  - name: node_exporter
+    version: 1.13.1
+    url: "https://github.com/prometheus/node_exporter/releases/download/v1.13.1/node_exporter-1.13.1.linux-{{ monitoring_agents_arch }}.tar.gz"
+    checksums: "https://github.com/prometheus/node_exporter/releases/download/v1.13.1/sha256sums.txt"
+    binary_path: "node_exporter-1.13.1.linux-{{ monitoring_agents_arch }}/node_exporter"
+    user: node_exporter
+    groups: []
+    args: >-
+      --web.listen-address=127.0.0.1:9100
+      --collector.textfile.directory=/var/lib/node_exporter/textfile
+      --collector.systemd
+      --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|var/lib/docker)($|/)
+    environment: {}
+  - name: postgres_exporter
+    version: 0.21.1
+    url: "{{ monitoring_agents_pg_exporter_base }}/postgres_exporter-0.21.1.linux-{{ monitoring_agents_arch }}.tar.gz"
+    checksums: "{{ monitoring_agents_pg_exporter_base }}/sha256sums.txt"
+    binary_path: "postgres_exporter-0.21.1.linux-{{ monitoring_agents_arch }}/postgres_exporter"
+    user: postgres_exporter
+    groups: []
+    args: >-
+      --web.listen-address=127.0.0.1:9187
+      --collector.stat_statements
+      --collector.long_running_transactions
+    environment:
+      DATA_SOURCE_NAME: "postgresql:///postgres?host=/var/run/postgresql&user=postgres_exporter"
+  - name: nginx-prometheus-exporter
+    version: 1.5.1
+    url: "https://github.com/nginx/nginx-prometheus-exporter/releases/download/v1.5.1/nginx-prometheus-exporter_1.5.1_linux_{{ monitoring_agents_arch }}.tar.gz"
+    checksums: "https://github.com/nginx/nginx-prometheus-exporter/releases/download/v1.5.1/nginx-prometheus-exporter_1.5.1_checksums.txt"
+    binary_path: nginx-prometheus-exporter
+    user: nginx_exporter
+    groups: []
+    args: >-
+      --web.listen-address=127.0.0.1:9113
+      --nginx.scrape-uri=http://127.0.0.1:8080/stub_status
+    environment: {}

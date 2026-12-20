@@ -1,0 +1,25 @@
+- name: Reload prometheus
+  ansible.builtin.uri:
+    url: http://127.0.0.1:9090/-/reload
+    method: POST
+    status_code: [200]
+  register: monitoring_reload
+  failed_when: false
+
+- name: Restart alertmanager
+  community.docker.docker_container:
+    name: alertmanager
+    restart: true
+    state: started
+
+- name: Restart loki
+  community.docker.docker_container:
+    name: loki
+    restart: true
+    state: started
+
+- name: Restart blackbox
+  community.docker.docker_container:
+    name: blackbox
+    restart: true
+    state: started

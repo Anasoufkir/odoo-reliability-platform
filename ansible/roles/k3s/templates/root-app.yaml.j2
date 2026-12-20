@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: erp-root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: {{ k3s_repo_url }}
+    targetRevision: {{ k3s_repo_revision }}
+    path: k8s/argocd/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

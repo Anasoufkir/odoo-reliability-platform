@@ -1,0 +1,10 @@
+galaxy_info:
+  author: Anas Oufkir
+  description: "PostgreSQL 16 from PGDG, tuned logging for PID correlation"
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+dependencies: []

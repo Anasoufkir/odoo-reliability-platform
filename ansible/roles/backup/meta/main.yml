@@ -1,0 +1,10 @@
+galaxy_info:
+  author: Anas Oufkir
+  description: "Daily encrypted PostgreSQL backups and weekly restore test (BK-01, BK-02)"
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+dependencies: []

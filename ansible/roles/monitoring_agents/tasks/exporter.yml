@@ -1,0 +1,44 @@
+- name: Create the versioned install directory for {{ exporter.name }}
+  ansible.builtin.file:
+    path: "/opt/exporters/{{ exporter.name }}-{{ exporter.version }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download {{ exporter.name }}
+  ansible.builtin.get_url:
+    url: "{{ exporter.url }}"
+    dest: "/opt/exporters/{{ exporter.url | basename }}"
+    checksum: "sha256:{{ exporter.checksums }}"
+    mode: "0644"
+
+- name: Extract {{ exporter.name }}
+  ansible.builtin.unarchive:
+    src: "/opt/exporters/{{ exporter.url | basename }}"
+    dest: "/opt/exporters/{{ exporter.name }}-{{ exporter.version }}"
+    remote_src: true
+    creates: "/opt/exporters/{{ exporter.name }}-{{ exporter.version }}/{{ exporter.binary_path }}"
+
+- name: Link the active version of {{ exporter.name }}
+  ansible.builtin.file:
+    src: "/opt/exporters/{{ exporter.name }}-{{ exporter.version }}/{{ exporter.binary_path }}"
+    dest: "/usr/local/bin/{{ exporter.name }}"
+    state: link
+    force: true
+  notify: Restart exporters
+
+- name: Install the systemd unit of {{ exporter.name }}
+  ansible.builtin.template:
+    src: exporter.service.j2
+    dest: "/etc/systemd/system/{{ exporter.name }}.service"
+    mode: "0644"
+  notify: Restart exporters
+
+- name: Enable {{ exporter.name }}
+  ansible.builtin.systemd_service:
+    name: "{{ exporter.name }}"
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: exporter.name != 'nginx-prometheus-exporter' or deployment_mode | default('vm') == 'vm'

@@ -1,0 +1,20 @@
+env_name: demo-vps
+erp_fqdn: erp.anasoufkir.com
+
+# vm = Docker container behind Nginx (default); k8s = k3s + ArgoCD.
+deployment_mode: vm
+
+# The database runs on the host for the VPS variant.
+erp_db_local: true
+erp_db_host: 127.0.0.1
+
+letsencrypt_email: "{{ vault_letsencrypt_email }}"
+
+admin_users:
+  - name: deploy
+    ssh_keys:
+      - "{{ vault_deploy_ssh_public_key }}"
+
+backup_s3_enabled: true
+backup_s3_bucket: odoo-reliability-platform-backups-123456789012
+backup_s3_region: eu-west-3

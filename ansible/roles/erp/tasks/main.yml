@@ -1,0 +1,111 @@
+- name: Create ERP directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ erp_base_dir }}"
+    - "{{ erp_base_dir }}/config"
+    - "{{ erp_state_dir }}"
+
+- name: Log in to the image registry
+  community.docker.docker_login:
+    registry_url: "{{ erp_image.split('/')[0] }}"
+    username: "{{ erp_registry_username }}"
+    password: "{{ erp_registry_password }}"
+  when: erp_registry_login | bool
+  no_log: true
+
+- name: Pull ERP image
+  community.docker.docker_image_pull:
+    name: "{{ erp_image }}"
+    tag: "{{ erp_image_tag }}"
+
+- name: Read the uid of the odoo user inside the image
+  ansible.builtin.command:
+    cmd: docker run --rm --entrypoint id {{ erp_image }}:{{ erp_image_tag }} -u odoo
+  register: erp_odoo_uid
+  changed_when: false
+
+- name: Create the filestore directory owned by the container user
+  ansible.builtin.file:
+    path: "{{ erp_base_dir }}/data"
+    state: directory
+    owner: "{{ erp_odoo_uid.stdout | trim }}"
+    group: "{{ erp_odoo_uid.stdout | trim }}"
+    mode: "0750"
+
+- name: Render odoo.conf
+  ansible.builtin.template:
+    src: odoo.conf.j2
+    dest: "{{ erp_base_dir }}/config/odoo.conf"
+    owner: root
+    group: "{{ erp_odoo_uid.stdout | trim }}"
+    mode: "0640"
+  notify: Restart erp
+
+- name: Check whether the database is initialised
+  community.postgresql.postgresql_query:
+    login_host: "{{ erp_db_host }}"
+    login_port: "{{ erp_db_port }}"
+    login_user: "{{ erp_db_user }}"
+    login_password: "{{ erp_db_password }}"
+    login_db: "{{ erp_db_name }}"
+    query: "SELECT to_regclass('public.ir_module_module') IS NOT NULL AS initialised"
+  register: erp_db_state
+  changed_when: false
+  no_log: true
+
+- name: Initialise the database (first install only)
+  ansible.builtin.command:
+    cmd: >-
+      docker run --rm --network host
+      -v {{ erp_base_dir }}/config/odoo.conf:/etc/odoo/odoo.conf:ro
+      -v {{ erp_base_dir }}/data:/var/lib/odoo
+      {{ erp_image }}:{{ erp_image_tag }}
+      odoo -d {{ erp_db_name }} -i {{ erp_init_modules }} --without-demo=all --stop-after-init
+  when: not erp_db_state.query_result[0].initialised
+  changed_when: true
+
+- name: Run the ERP container
+  community.docker.docker_container:
+    name: "{{ erp_container_name }}"
+    image: "{{ erp_image }}:{{ erp_image_tag }}"
+    network_mode: host
+    restart_policy: unless-stopped
+    read_only: false
+    security_opts:
+      - no-new-privileges:true
+    capabilities: []
+    cap_drop: [ALL]
+    volumes:
+      - "{{ erp_base_dir }}/config/odoo.conf:/etc/odoo/odoo.conf:ro"
+      - "{{ erp_base_dir }}/data:/var/lib/odoo"
+    labels:
+      service: erp
+      env: "{{ env_name | default('demo') }}"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:{{ erp_http_port }}/web/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    state: started
+  register: erp_container
+
+- name: Record the deployed version
+  ansible.builtin.copy:
+    dest: "{{ erp_state_dir }}/current_version"
+    content: "{{ erp_image_tag }}\n"
+    mode: "0644"
+
+- name: Wait for the ERP health endpoint
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ erp_http_port }}/web/health"
+    status_code: 200
+  register: erp_health
+  retries: 30
+  delay: 5
+  until: erp_health.status == 200

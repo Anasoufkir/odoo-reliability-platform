@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# BK-02: restore the latest daily dump into a disposable PostgreSQL
+# container, run sanity queries, expose the result to Prometheus.
+set -euo pipefail
+
+: "${BACKUP_DIR:?}" "${BACKUP_TEXTFILE_DIR:?}"
+IMAGE="${BACKUP_RESTORE_IMAGE:-postgres:16}"
+NAME="erp-restore-test-$$"
+METRICS="${BACKUP_TEXTFILE_DIR}/erp_restore_test.prom"
+START="$(date +%s)"
+PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"
+
+write_metrics() {
+  local success="$1" rows="${2:-0}" now
+  now="$(date +%s)"
+  {
+    echo "# HELP erp_backup_restore_test_success Whether the last restore test succeeded."
+    echo "# TYPE erp_backup_restore_test_success gauge"
+    echo "erp_backup_restore_test_success ${success}"
+    echo "# HELP erp_backup_restore_test_duration_seconds Duration of the last restore test."
+    echo "# TYPE erp_backup_restore_test_duration_seconds gauge"
+    echo "erp_backup_restore_test_duration_seconds $(( now - START ))"
+    echo "# HELP erp_backup_restore_test_rows Users found in the restored database."
+    echo "# TYPE erp_backup_restore_test_rows gauge"
+    echo "erp_backup_restore_test_rows ${rows}"
+    if [[ "$success" == "1" ]]; then
+      echo "# HELP erp_backup_restore_test_last_success_timestamp_seconds Last successful restore test."
+      echo "# TYPE erp_backup_restore_test_last_success_timestamp_seconds gauge"
+      echo "erp_backup_restore_test_last_success_timestamp_seconds ${now}"
+    elif [[ -f "$METRICS" ]]; then
+      grep '^erp_backup_restore_test_last_success' "$METRICS" || true
+    fi
+  } > "${METRICS}.tmp"
+  mv "${METRICS}.tmp" "$METRICS"
+}
+
+cleanup() { docker rm -f "$NAME" > /dev/null 2>&1 || true; }
+trap 'write_metrics 0; cleanup' ERR
+trap cleanup EXIT
+
+LATEST="$(ls -1t "$BACKUP_DIR"/erp-*-daily.dump 2>/dev/null | head -n1)"
+[[ -n "$LATEST" ]] || { echo "no daily dump found in $BACKUP_DIR" >&2; false; }
+BASE="${LATEST%.dump}"
+( cd "$BACKUP_DIR" && grep "$(basename "$LATEST")" "$(basename "$BASE").sha256" | sha256sum --check --status )
+
+docker run -d --rm --name "$NAME" --network none \
+  -e POSTGRES_PASSWORD="$PASSWORD" \
+  -v "$LATEST":/restore/backup.dump:ro \
+  "$IMAGE" > /dev/null
+
+for _ in $(seq 1 60); do
+  docker exec "$NAME" pg_isready -U postgres > /dev/null 2>&1 && break
+  sleep 2
+done
+
+docker exec "$NAME" createdb -U postgres restore_test
+docker exec "$NAME" pg_restore -U postgres --no-owner --exit-on-error -d restore_test /restore/backup.dump
+ROWS="$(docker exec "$NAME" psql -U postgres -d restore_test -tAc 'SELECT count(*) FROM res_users')"
+MODULES="$(docker exec "$NAME" psql -U postgres -d restore_test -tAc "SELECT count(*) FROM ir_module_module WHERE state = 'installed'")"
+[[ "$ROWS" -gt 0 && "$MODULES" -gt 0 ]]
+
+write_metrics 1 "$ROWS"
+echo "restore test OK: $(basename "$LATEST"), ${ROWS} users, ${MODULES} installed modules"

@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=ERP weekly restore test in a disposable container (BK-02)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/erp-backup/backup.env
+ExecStart=/usr/local/sbin/erp-restore-test

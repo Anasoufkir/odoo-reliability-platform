@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+[Unit]
+Description=AIOps diagnosis service (Alertmanager webhook, AI-01)
+After=network-online.target
+
+[Service]
+User={{ aiops_user }}
+EnvironmentFile=/etc/aiops/aiops.env
+ExecStart={{ aiops_dir }}/venv/bin/aiops serve --listen {{ aiops_listen }}
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ aiops_incidents_dir }}
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

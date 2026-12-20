@@ -1,0 +1,15 @@
+monitoring_dir: /opt/monitoring
+monitoring_prometheus_image: prom/prometheus:v3.17.0
+monitoring_alertmanager_image: prom/alertmanager:v0.35.0
+monitoring_loki_image: grafana/loki:3.7.9
+monitoring_grafana_image: grafana/grafana:13.4.0
+monitoring_blackbox_image: prom/blackbox-exporter:v0.30.0
+monitoring_prometheus_retention: 30d
+monitoring_loki_retention: 168h
+monitoring_alert_email_to: "{{ vault_alert_email_to }}"
+monitoring_smtp_smarthost: "{{ vault_smtp_smarthost }}"
+monitoring_smtp_username: "{{ vault_smtp_username }}"
+monitoring_smtp_password: "{{ vault_smtp_password }}"
+monitoring_webhook_url: "{{ vault_alert_webhook_url }}"
+monitoring_aiops_webhook_url: http://127.0.0.1:9095/alertmanager
+monitoring_grafana_admin_password: "{{ vault_grafana_admin_password }}"

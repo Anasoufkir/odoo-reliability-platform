@@ -1,0 +1,67 @@
+- name: Create k3s configuration directory
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: "0755"
+
+- name: Configure k3s
+  ansible.builtin.copy:
+    dest: /etc/rancher/k3s/config.yaml
+    content: |
+      write-kubeconfig-mode: "0600"
+      secrets-encryption: true
+      protect-kernel-defaults: false
+      kube-apiserver-arg:
+        - "audit-log-path=/var/log/k3s-audit.log"
+        - "audit-log-maxage=7"
+      tls-san:
+        - "{{ erp_fqdn }}"
+    mode: "0600"
+
+- name: Download the k3s installer
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /usr/local/bin/k3s-install.sh
+    mode: "0755"
+
+- name: Install k3s (K8-02)
+  ansible.builtin.command:
+    cmd: /usr/local/bin/k3s-install.sh
+    creates: /usr/local/bin/k3s
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    INSTALL_K3S_EXEC: server
+
+- name: Wait for the API server
+  ansible.builtin.command:
+    cmd: k3s kubectl get --raw /readyz
+  register: k3s_ready
+  retries: 30
+  delay: 5
+  until: k3s_ready.rc == 0
+  changed_when: false
+
+- name: Install ArgoCD and Sealed Secrets through the k3s Helm controller
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ k3s_manifests_dir }}/{{ item }}"
+    mode: "0600"
+  loop:
+    - argocd.yaml
+    - sealed-secrets.yaml
+
+- name: Wait for the ArgoCD CRDs
+  ansible.builtin.command:
+    cmd: k3s kubectl wait --for=condition=Established crd/applications.argoproj.io --timeout=300s
+  register: k3s_argocd_crd
+  retries: 10
+  delay: 15
+  until: k3s_argocd_crd.rc == 0
+  changed_when: false
+
+# Bootstrap only: from here ArgoCD syncs k8s/ from Git (K8-04).
+- name: Install the ArgoCD root application
+  ansible.builtin.template:
+    src: root-app.yaml.j2
+    dest: "{{ k3s_manifests_dir }}/erp-root-app.yaml"
+    mode: "0600"

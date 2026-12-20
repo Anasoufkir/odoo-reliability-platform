@@ -1,0 +1,21 @@
+# {{ ansible_managed }}
+[Unit]
+Description={{ exporter.name }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ exporter.user }}
+{% for key, value in exporter.environment.items() %}
+Environment="{{ key }}={{ value }}"
+{% endfor %}
+ExecStart=/usr/local/bin/{{ exporter.name }} {{ exporter.args }}
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/
+
+[Install]
+WantedBy=multi-user.target

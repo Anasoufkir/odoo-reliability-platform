@@ -1,0 +1,8 @@
+nginx_webroot: /var/www/letsencrypt
+nginx_maintenance_flag: /opt/erp/state/maintenance
+nginx_tls_self_signed: false
+nginx_client_max_body_size: 64m
+nginx_login_rate: 10r/m
+erp_http_port: 8069
+erp_gevent_port: 8072
+grafana_port: 3000

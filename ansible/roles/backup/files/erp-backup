@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# BK-01: PostgreSQL dump + filestore archive, checksum, age encryption,
+# off-site copy to S3, 7-day local retention, Prometheus textfile metrics.
+# Usage: erp-backup [--label daily|pre-release-<version>]
+# Prints the path of the database dump on the last line of stdout.
+set -euo pipefail
+
+LABEL="daily"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --label) LABEL="$2"; shift 2 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+: "${BACKUP_DIR:?}" "${BACKUP_DB:?}" "${BACKUP_TEXTFILE_DIR:?}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+BASE="${BACKUP_DIR}/erp-${BACKUP_DB}-${STAMP}-${LABEL}"
+DUMP="${BASE}.dump"
+FILES="${BASE}.filestore.tar.gz"
+START="$(date +%s)"
+METRICS="${BACKUP_TEXTFILE_DIR}/erp_backup.prom"
+
+write_metrics() {
+  local success="$1" size="${2:-0}"
+  local now
+  now="$(date +%s)"
+  {
+    echo "# HELP erp_backup_last_run_timestamp_seconds Last backup run."
+    echo "# TYPE erp_backup_last_run_timestamp_seconds gauge"
+    echo "erp_backup_last_run_timestamp_seconds{label=\"${LABEL%%-*}\"} ${now}"
+    echo "# HELP erp_backup_success Whether the last backup succeeded."
+    echo "# TYPE erp_backup_success gauge"
+    echo "erp_backup_success{label=\"${LABEL%%-*}\"} ${success}"
+    echo "# HELP erp_backup_duration_seconds Duration of the last backup."
+    echo "# TYPE erp_backup_duration_seconds gauge"
+    echo "erp_backup_duration_seconds{label=\"${LABEL%%-*}\"} $(( now - START ))"
+    echo "# HELP erp_backup_size_bytes Size of the last database dump."
+    echo "# TYPE erp_backup_size_bytes gauge"
+    echo "erp_backup_size_bytes{label=\"${LABEL%%-*}\"} ${size}"
+    if [[ "$success" == "1" ]]; then
+      echo "# HELP erp_backup_last_success_timestamp_seconds Last successful backup."
+      echo "# TYPE erp_backup_last_success_timestamp_seconds gauge"
+      echo "erp_backup_last_success_timestamp_seconds{label=\"${LABEL%%-*}\"} ${now}"
+    elif [[ -f "$METRICS" ]]; then
+      grep '^erp_backup_last_success' "$METRICS" || true
+    fi
+  } > "${METRICS}.tmp"
+  mv "${METRICS}.tmp" "$METRICS"
+}
+trap 'write_metrics 0' ERR
+
+install -d -o postgres -g postgres -m 0750 "$BACKUP_DIR"
+
+runuser -u postgres -- pg_dump --format=custom --compress=6 --no-owner \
+  --dbname="$BACKUP_DB" --file="$DUMP"
+runuser -u postgres -- pg_restore --list "$DUMP" > /dev/null
+
+if [[ -d "${BACKUP_FILESTORE:-/nonexistent}" ]]; then
+  tar -C "$(dirname "$BACKUP_FILESTORE")" -czf "$FILES" "$(basename "$BACKUP_FILESTORE")"
+fi
+
+SUM_FILES=("$(basename "$DUMP")")
+[[ -f "$FILES" ]] && SUM_FILES+=("$(basename "$FILES")")
+( cd "$BACKUP_DIR" && sha256sum "${SUM_FILES[@]}" > "$(basename "$BASE").sha256" )
+
+if [[ "${BACKUP_S3_ENABLED:-false}" == "true" ]]; then
+  : "${BACKUP_AGE_RECIPIENT:?}" "${BACKUP_S3_TARGET:?}"
+  for f in "$DUMP" "$FILES"; do
+    [[ -f "$f" ]] || continue
+    age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" --output "${f}.age" "$f"
+  done
+  rclone copy --include "$(basename "$BASE")*.{age,sha256}" "$BACKUP_DIR" "$BACKUP_S3_TARGET"
+  rm -f "${DUMP}.age" "${FILES}.age"
+fi
+
+find "$BACKUP_DIR" -maxdepth 1 -type f -name 'erp-*' -mtime +"${BACKUP_RETENTION_DAYS:-7}" -delete
+
+chown postgres:postgres "$BACKUP_DIR"/erp-* 2>/dev/null || true
+write_metrics 1 "$(stat -c %s "$DUMP")"
+echo "$DUMP"

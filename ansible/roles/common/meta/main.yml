@@ -1,0 +1,10 @@
+galaxy_info:
+  author: Anas Oufkir
+  description: "Base hardening: users, SSH, fail2ban, UFW, unattended upgrades (AN-01, SE-01)"
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+dependencies: []

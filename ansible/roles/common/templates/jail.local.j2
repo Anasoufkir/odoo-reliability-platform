@@ -1,0 +1,22 @@
+# {{ ansible_managed }}
+[DEFAULT]
+bantime = 1h
+findtime = 10m
+maxretry = 5
+banaction = ufw
+backend = systemd
+
+[sshd]
+enabled = true
+port = {{ common_ssh_port }}
+
+[nginx-botsearch]
+enabled = {{ 'true' if deployment_mode | default('vm') == 'vm' else 'false' }}
+backend = auto
+logpath = /var/log/nginx/erp_error.log
+
+[nginx-limit-req]
+enabled = {{ 'true' if deployment_mode | default('vm') == 'vm' else 'false' }}
+backend = auto
+logpath = /var/log/nginx/erp_error.log
+maxretry = 10

@@ -1,0 +1,15 @@
+// {{ ansible_managed }}
+Unattended-Upgrade::Allowed-Origins {
+        "${distro_id}:${distro_codename}-security";
+        "${distro_id}ESMApps:${distro_codename}-apps-security";
+        "${distro_id}ESM:${distro_codename}-infra-security";
+};
+// Docker and PostgreSQL are upgraded through releases, not automatically.
+Unattended-Upgrade::Package-Blacklist {
+        "docker-ce";
+        "containerd.io";
+        "postgresql-16";
+};
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "{{ common_unattended_reboot | lower }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ common_unattended_reboot_time }}";

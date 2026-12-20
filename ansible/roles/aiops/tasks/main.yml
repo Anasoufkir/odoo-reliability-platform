@@ -1,0 +1,70 @@
+- name: Create the AIOps system user (PostgreSQL peer auth, read-only stats)
+  ansible.builtin.user:
+    name: "{{ aiops_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ aiops_dir }}"
+    create_home: false
+
+- name: Create AIOps directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ aiops_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ aiops_dir }}", owner: root, mode: "0755" }
+    - { path: "{{ aiops_incidents_dir }}", owner: "{{ aiops_user }}", mode: "0750" }
+    - { path: /etc/aiops, owner: root, mode: "0750" }
+
+- name: Copy the AIOps package source
+  ansible.posix.synchronize:
+    src: "{{ playbook_dir }}/../../aiops/"
+    dest: "{{ aiops_dir }}/src/"
+    delete: true
+    rsync_opts:
+      - "--exclude=.venv"
+      - "--exclude=__pycache__"
+      - "--exclude=.pytest_cache"
+  notify:
+    - Install aiops package
+    - Restart aiops
+
+- name: Flush handlers so the package exists before the service starts
+  ansible.builtin.meta: flush_handlers
+
+- name: Render the AIOps environment file
+  ansible.builtin.template:
+    src: aiops.env.j2
+    dest: /etc/aiops/aiops.env
+    owner: root
+    group: "{{ aiops_user }}"
+    mode: "0640"
+  no_log: true
+  notify: Restart aiops
+
+- name: Install the AIOps service (webhook receiver for Alertmanager)
+  ansible.builtin.template:
+    src: aiops.service.j2
+    dest: /etc/systemd/system/aiops.service
+    mode: "0644"
+  notify: Restart aiops
+
+- name: Enable the AIOps service
+  ansible.builtin.systemd_service:
+    name: aiops
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Install the aiops CLI wrapper
+  ansible.builtin.copy:
+    dest: /usr/local/bin/aiops
+    content: |
+      #!/usr/bin/env bash
+      set -a
+      . /etc/aiops/aiops.env
+      set +a
+      exec sudo --preserve-env -u {{ aiops_user }} {{ aiops_dir }}/venv/bin/aiops "$@"
+    mode: "0755"

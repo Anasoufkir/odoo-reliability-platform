@@ -1,0 +1,33 @@
+# {{ ansible_managed }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: argo-cd
+  namespace: kube-system
+spec:
+  repo: https://argoproj.github.io/argo-helm
+  chart: argo-cd
+  version: "{{ k3s_argocd_chart_version }}"
+  targetNamespace: argocd
+  valuesContent: |-
+    dex:
+      enabled: false
+    notifications:
+      enabled: false
+    configs:
+      params:
+        server.insecure: true
+    server:
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+    repoServer:
+      resources:
+        requests: { cpu: 50m, memory: 128Mi }
+    controller:
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }

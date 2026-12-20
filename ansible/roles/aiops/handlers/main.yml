@@ -1,0 +1,12 @@
+- name: Install aiops package
+  ansible.builtin.pip:
+    name: "{{ aiops_dir }}/src"
+    virtualenv: "{{ aiops_dir }}/venv"
+    virtualenv_command: python3 -m venv
+    state: forcereinstall
+
+- name: Restart aiops
+  ansible.builtin.systemd_service:
+    name: aiops
+    state: restarted
+    daemon_reload: true

@@ -1,0 +1,5 @@
+- name: Restart erp
+  community.docker.docker_container:
+    name: "{{ erp_container_name }}"
+    restart: true
+    state: started

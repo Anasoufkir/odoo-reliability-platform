@@ -1,0 +1,25 @@
+common_packages:
+  - acl
+  - apt-transport-https
+  - ca-certificates
+  - curl
+  - gnupg
+  - jq
+  - htop
+  - python3-pip
+  - python3-venv
+  - rsync
+  - unzip
+  - chrony
+  - fail2ban
+  - ufw
+  - unattended-upgrades
+  - needrestart
+
+common_ssh_port: 22
+common_ufw_allowed_tcp_ports: [22, 80, 443]
+common_unattended_reboot: false
+common_unattended_reboot_time: "04:30"
+common_journald_max_use: 500M
+admin_users: []
+timezone: Etc/UTC

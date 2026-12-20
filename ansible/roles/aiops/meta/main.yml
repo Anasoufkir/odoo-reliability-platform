@@ -1,0 +1,10 @@
+galaxy_info:
+  author: Anas Oufkir
+  description: "AIOps diagnosis service (AI-01..AI-06)"
+  license: MIT
+  min_ansible_version: "2.16"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - noble
+dependencies: []

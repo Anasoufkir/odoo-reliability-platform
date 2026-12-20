@@ -1,0 +1,44 @@
+- name: Add the Grafana apt key
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg.key
+    dest: /etc/apt/keyrings/grafana.asc
+    mode: "0644"
+
+- name: Add the Grafana apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
+    filename: grafana
+    state: present
+
+- name: Install Grafana Alloy (replaces Promtail, EOL since March 2026)
+  ansible.builtin.apt:
+    name: alloy
+    state: present
+
+- name: Let Alloy read Docker, Nginx and PostgreSQL logs
+  ansible.builtin.user:
+    name: alloy
+    groups: [adm, docker, postgres]
+    append: true
+
+- name: Render the Alloy pipeline
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../../observability/loki/config.alloy.j2"
+    dest: /etc/alloy/config.alloy
+    owner: root
+    group: alloy
+    mode: "0640"
+  notify: Restart alloy
+
+- name: Bind the Alloy UI and metrics to localhost
+  ansible.builtin.lineinfile:
+    path: /etc/default/alloy
+    regexp: "^CUSTOM_ARGS="
+    line: 'CUSTOM_ARGS="--server.http.listen-addr=127.0.0.1:12345"'
+  notify: Restart alloy
+
+- name: Enable Alloy
+  ansible.builtin.service:
+    name: alloy
+    state: started
+    enabled: true

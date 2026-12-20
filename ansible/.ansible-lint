@@ -1,0 +1,7 @@
+profile: production
+exclude_paths:
+  - .cache/
+  - roles/*/molecule/
+offline: true
+skip_list:
+  - var-naming[no-role-prefix]

@@ -1,0 +1,39 @@
+# Host firewall, IPv4 + IPv6. Reference layer behind the OVHcloud edge
+# firewall (ADR-002). Docker-published ports bypass UFW: every container
+# of this platform binds 127.0.0.1 or uses the host network.
+- name: Enable UFW IPv6 support
+  ansible.builtin.lineinfile:
+    path: /etc/default/ufw
+    regexp: "^IPV6="
+    line: "IPV6=yes"
+
+- name: Set UFW default policies
+  community.general.ufw:
+    direction: "{{ item.direction }}"
+    default: "{{ item.policy }}"
+  loop:
+    - { direction: incoming, policy: deny }
+    - { direction: outgoing, policy: allow }
+    - { direction: routed, policy: deny }
+  tags: [molecule-notest]
+
+- name: Allow public TCP ports (SE-03)
+  community.general.ufw:
+    rule: allow
+    port: "{{ item | string }}"
+    proto: tcp
+  loop: "{{ common_ufw_allowed_tcp_ports }}"
+  tags: [molecule-notest]
+
+- name: Rate-limit SSH
+  community.general.ufw:
+    rule: limit
+    port: "{{ common_ssh_port | string }}"
+    proto: tcp
+  tags: [molecule-notest]
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+    logging: low
+  tags: [molecule-notest]

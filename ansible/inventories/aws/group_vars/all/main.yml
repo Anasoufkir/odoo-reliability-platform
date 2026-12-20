@@ -1,0 +1,17 @@
+env_name: demo-aws
+erp_fqdn: erp-aws.anasoufkir.com
+deployment_mode: vm
+
+# RDS: no local PostgreSQL, the role postgresql is skipped.
+erp_db_local: false
+erp_db_host: erp-demo.xxxxxxxx.eu-west-3.rds.amazonaws.com
+erp_db_sslmode: require
+
+letsencrypt_email: "{{ vault_letsencrypt_email }}"
+
+admin_users:
+  - name: deploy
+    ssh_keys:
+      - "{{ vault_deploy_ssh_public_key }}"
+
+backup_s3_enabled: false

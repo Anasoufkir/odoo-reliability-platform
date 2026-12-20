@@ -1,0 +1,141 @@
+# OB-01: every component uses the host network and binds 127.0.0.1;
+# only Grafana is published, through Nginx at /grafana/.
+- name: Create monitoring directories
+  ansible.builtin.file:
+    path: "{{ monitoring_dir }}/{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "0750"
+  loop:
+    - { path: prometheus, owner: "65534" }
+    - { path: prometheus/rules, owner: "65534" }
+    - { path: prometheus/data, owner: "65534" }
+    - { path: alertmanager, owner: "65534" }
+    - { path: alertmanager/data, owner: "65534" }
+    - { path: loki, owner: "10001" }
+    - { path: loki/data, owner: "10001" }
+    - { path: grafana/data, owner: "472" }
+    - { path: blackbox, owner: "65534" }
+
+- name: Render Prometheus configuration
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ monitoring_dir }}/prometheus/prometheus.yml"
+    owner: "65534"
+    mode: "0640"
+  notify: Reload prometheus
+
+- name: Copy Prometheus rules (SLO, burn rate, alerts)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../observability/prometheus/rules/"
+    dest: "{{ monitoring_dir }}/prometheus/rules/"
+    owner: "65534"
+    mode: "0640"
+  notify: Reload prometheus
+
+- name: Render Alertmanager configuration
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: "{{ monitoring_dir }}/alertmanager/alertmanager.yml"
+    owner: "65534"
+    mode: "0640"
+  notify: Restart alertmanager
+
+- name: Copy Loki configuration
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../../observability/loki/loki-config.yaml"
+    dest: "{{ monitoring_dir }}/loki/loki-config.yaml"
+    owner: "10001"
+    mode: "0640"
+  notify: Restart loki
+
+- name: Copy Blackbox configuration
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../observability/prometheus/blackbox.yml"
+    dest: "{{ monitoring_dir }}/blackbox/blackbox.yml"
+    owner: "65534"
+    mode: "0640"
+  notify: Restart blackbox
+
+- name: Run Prometheus
+  community.docker.docker_container:
+    name: prometheus
+    image: "{{ monitoring_prometheus_image }}"
+    network_mode: host
+    restart_policy: unless-stopped
+    user: "65534:65534"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time={{ monitoring_prometheus_retention }}
+      - --web.listen-address=127.0.0.1:9090
+      - --web.enable-lifecycle
+    volumes:
+      - "{{ monitoring_dir }}/prometheus:/etc/prometheus:ro"
+      - "{{ monitoring_dir }}/prometheus/data:/prometheus"
+      - /var/lib/node_exporter/textfile:/textfile:ro
+    state: started
+
+- name: Run Alertmanager
+  community.docker.docker_container:
+    name: alertmanager
+    image: "{{ monitoring_alertmanager_image }}"
+    network_mode: host
+    restart_policy: unless-stopped
+    user: "65534:65534"
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=127.0.0.1:9093
+      - --cluster.listen-address=
+    volumes:
+      - "{{ monitoring_dir }}/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"
+      - "{{ monitoring_dir }}/alertmanager/data:/alertmanager"
+    state: started
+
+- name: Run Loki
+  community.docker.docker_container:
+    name: loki
+    image: "{{ monitoring_loki_image }}"
+    network_mode: host
+    restart_policy: unless-stopped
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
+    volumes:
+      - "{{ monitoring_dir }}/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro"
+      - "{{ monitoring_dir }}/loki/data:/loki"
+    state: started
+
+- name: Run Blackbox exporter (HTTP probe and certificate expiry)
+  community.docker.docker_container:
+    name: blackbox
+    image: "{{ monitoring_blackbox_image }}"
+    network_mode: host
+    restart_policy: unless-stopped
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+      - --web.listen-address=127.0.0.1:9115
+    volumes:
+      - "{{ monitoring_dir }}/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro"
+    state: started
+
+- name: Run Grafana
+  community.docker.docker_container:
+    name: grafana
+    image: "{{ monitoring_grafana_image }}"
+    network_mode: host
+    restart_policy: unless-stopped
+    env:
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: "3000"
+      GF_SERVER_ROOT_URL: "https://{{ erp_fqdn }}/grafana/"
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_ADMIN_PASSWORD: "{{ monitoring_grafana_admin_password }}"
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_LOG_MODE: console
+    volumes:
+      - "{{ monitoring_dir }}/grafana/data:/var/lib/grafana"
+    state: started
+  no_log: true

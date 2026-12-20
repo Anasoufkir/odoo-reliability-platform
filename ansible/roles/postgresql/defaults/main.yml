@@ -1,0 +1,13 @@
+postgresql_version: 16
+postgresql_max_connections: 100
+postgresql_shared_buffers: 1GB
+postgresql_effective_cache_size: 3GB
+postgresql_work_mem: 16MB
+postgresql_maintenance_work_mem: 256MB
+erp_db_name: erp
+erp_db_user: odoo
+postgresql_monitoring_roles:
+  - name: postgres_exporter
+    grant: pg_monitor
+  - name: aiops
+    grant: pg_read_all_stats

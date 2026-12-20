@@ -1,0 +1,37 @@
+# Shared by release.yml (rescue) and rollback.yml (AN-04).
+- name: Read the rollback point
+  ansible.builtin.slurp:
+    src: "{{ erp_state_dir }}/rollback.json"
+  register: rollback_raw
+
+- name: Parse the rollback point
+  ansible.builtin.set_fact:
+    rollback_point: "{{ rollback_raw.content | b64decode | from_json }}"
+
+- name: Enter maintenance mode
+  ansible.builtin.file:
+    path: "{{ erp_state_dir }}/maintenance"
+    state: touch
+    mode: "0644"
+
+- name: Stop the ERP container
+  community.docker.docker_container:
+    name: "{{ erp_container_name }}"
+    state: stopped
+
+- name: Restore the pre-release database and filestore
+  ansible.builtin.shell:
+    cmd: set -a && . /etc/erp-backup/backup.env && set +a && /usr/local/sbin/erp-restore --file {{ rollback_point.backup }}
+    executable: /bin/bash
+  changed_when: true
+
+- name: Start the previous version
+  ansible.builtin.include_role:
+    name: erp
+  vars:
+    erp_image_tag: "{{ rollback_point.previous_tag }}"
+
+- name: Leave maintenance mode
+  ansible.builtin.file:
+    path: "{{ erp_state_dir }}/maintenance"
+    state: absent

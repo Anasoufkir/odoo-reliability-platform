@@ -1,0 +1,16 @@
+# Platform defaults shared by every inventory (symlinked as
+# inventories/*/group_vars/all/00-platform.yml). Inventory files override them.
+erp_version: "18.0"
+erp_image: registry.gitlab.com/anasoufkir/odoo-reliability-platform/erp
+erp_image_tag: "18.0-1"
+erp_db_name: erp
+erp_db_user: odoo
+erp_db_port: 5432
+erp_db_password: "{{ vault_erp_db_password }}"
+erp_admin_passwd: "{{ vault_erp_admin_passwd }}"
+erp_base_dir: /opt/erp
+erp_state_dir: /opt/erp/state
+erp_container_name: erp
+erp_http_port: 8069
+backup_dir: /var/backups/erp
+timezone: Etc/UTC

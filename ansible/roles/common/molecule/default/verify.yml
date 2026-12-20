@@ -1,0 +1,31 @@
+- name: Verify
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Read the effective sshd configuration
+      ansible.builtin.command:
+        cmd: sshd -T
+      register: verify_sshd
+      changed_when: false
+
+    - name: Assert SSH hardening (SE-01)
+      ansible.builtin.assert:
+        that:
+          - "'permitrootlogin no' in verify_sshd.stdout"
+          - "'passwordauthentication no' in verify_sshd.stdout"
+          - "'allowusers deploy' in verify_sshd.stdout"
+
+    - name: Check fail2ban is running
+      ansible.builtin.command:
+        cmd: fail2ban-client ping
+      register: verify_f2b
+      changed_when: false
+      failed_when: "'pong' not in verify_f2b.stdout"
+
+    - name: Check unattended upgrades are enabled
+      ansible.builtin.command:
+        cmd: apt-config dump APT::Periodic::Unattended-Upgrade
+      register: verify_uu
+      changed_when: false
+      failed_when: "'\"1\"' not in verify_uu.stdout"

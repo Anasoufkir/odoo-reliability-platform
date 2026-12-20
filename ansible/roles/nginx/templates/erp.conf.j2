@@ -1,0 +1,111 @@
+# {{ ansible_managed }}
+server {
+  listen 80;
+  listen [::]:80;
+  server_name {{ erp_fqdn }};
+
+  location /.well-known/acme-challenge/ {
+    root {{ nginx_webroot }};
+  }
+
+  location / {
+    return 301 https://$host$request_uri;
+  }
+}
+
+server {
+  listen 443 ssl;
+  listen [::]:443 ssl;
+  http2 on;
+  server_name {{ erp_fqdn }};
+
+  # Certificate paths live in a snippet so the cert-expired chaos
+  # scenario can swap them without editing this file.
+  include /etc/nginx/snippets/erp-tls.conf;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+  ssl_session_tickets off;
+
+  # SE-02: security headers.
+  add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header X-Frame-Options "SAMEORIGIN" always;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+  add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+  add_header Content-Security-Policy "frame-ancestors 'self'; upgrade-insecure-requests" always;
+
+  access_log /var/log/nginx/erp_access.json.log erp_json;
+  error_log /var/log/nginx/erp_error.log info;
+
+  client_max_body_size {{ nginx_client_max_body_size }};
+  proxy_read_timeout 720s;
+  proxy_connect_timeout 10s;
+  proxy_send_timeout 720s;
+
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header X-Real-IP $remote_addr;
+  proxy_set_header X-Request-Id $request_id;
+
+  # Maintenance mode, switched by playbooks/release.yml (AN-03).
+  error_page 503 @maintenance;
+  location @maintenance {
+    root /var/www/maintenance;
+    rewrite ^ /maintenance.html break;
+  }
+
+  location / {
+    if (-f {{ nginx_maintenance_flag }}) {
+      return 503;
+    }
+    proxy_pass http://erp_http;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+  }
+
+  location = /web/login {
+    if (-f {{ nginx_maintenance_flag }}) {
+      return 503;
+    }
+    limit_req zone=erp_login burst=5 nodelay;
+    proxy_pass http://erp_http;
+  }
+
+  location /websocket {
+    proxy_pass http://erp_gevent;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+  }
+
+  # Health endpoint stays reachable during maintenance for the smoke test.
+  location = /web/health {
+    proxy_pass http://erp_http;
+  }
+
+  location ~* /web/static/ {
+    proxy_cache_valid 200 90m;
+    expires 24h;
+    proxy_pass http://erp_http;
+  }
+
+  # Grafana behind the same certificate (login required).
+  location /grafana/ {
+    access_log /var/log/nginx/grafana_access.log;
+    proxy_pass http://127.0.0.1:{{ grafana_port }};
+    proxy_set_header Host $host;
+  }
+
+  location /grafana/api/live/ {
+    access_log /var/log/nginx/grafana_access.log;
+    proxy_pass http://127.0.0.1:{{ grafana_port }};
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+  }
+}

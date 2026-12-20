@@ -1,0 +1,6 @@
+k3s_version: v1.37.4+k3s1
+k3s_argocd_chart_version: 10.20.12
+k3s_sealed_secrets_chart_version: 2.22.0
+k3s_repo_url: https://github.com/Anasoufkir/odoo-reliability-platform.git
+k3s_repo_revision: main
+k3s_manifests_dir: /var/lib/rancher/k3s/server/manifests

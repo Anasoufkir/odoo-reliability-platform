@@ -1,0 +1,15 @@
+backup_dir: /var/backups/erp
+backup_retention_days: 7
+backup_on_calendar: "*-*-* 02:30:00"
+backup_restore_test_on_calendar: "Sun *-*-* 04:00:00"
+backup_restore_test_image: postgres:16
+backup_textfile_dir: /var/lib/node_exporter/textfile
+backup_s3_enabled: false
+backup_s3_bucket: ""
+backup_s3_region: eu-west-3
+backup_s3_prefix: vps
+backup_age_recipient: "{{ vault_backup_age_recipient }}"
+backup_s3_access_key_id: "{{ vault_backup_s3_access_key_id | default('') }}"
+backup_s3_secret_access_key: "{{ vault_backup_s3_secret_access_key | default('') }}"
+erp_db_name: erp
+erp_base_dir: /opt/erp

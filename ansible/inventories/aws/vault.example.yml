@@ -1,0 +1,17 @@
+# Copy to group_vars/all/vault.yml, fill in, then: ansible-vault encrypt vault.yml
+# Never commit vault.yml unencrypted (gitleaks blocks it in CI).
+vault_letsencrypt_email: admin@example.com
+vault_deploy_ssh_public_key: "ssh-ed25519 AAAA... deploy@laptop"
+vault_erp_db_password: change-me
+vault_erp_admin_passwd: change-me
+vault_grafana_admin_password: change-me
+vault_backup_age_recipient: "age1..."
+vault_backup_s3_access_key_id: AKIA...
+vault_backup_s3_secret_access_key: change-me
+vault_alert_webhook_url: "https://hooks.slack.com/services/..."
+vault_alert_email_to: oncall@example.com
+vault_smtp_smarthost: "smtp.example.com:587"
+vault_smtp_username: alerts@example.com
+vault_smtp_password: change-me
+vault_anthropic_api_key: sk-ant-...
+vault_grafana_aiops_token: glsa_...

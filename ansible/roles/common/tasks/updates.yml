@@ -1,0 +1,18 @@
+- name: Configure unattended security upgrades
+  ansible.builtin.template:
+    src: 52erp-unattended-upgrades.j2
+    dest: /etc/apt/apt.conf.d/52erp-unattended-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Enable periodic apt runs
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+    owner: root
+    group: root
+    mode: "0644"

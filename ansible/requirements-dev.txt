@@ -1,0 +1,5 @@
+ansible-core>=2.18
+ansible-lint>=25.0
+molecule>=25.0
+molecule-plugins[docker]>=23.5
+docker>=7.0

@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# AN-04 / AN-05: restore the ERP database (and filestore when present)
+# from a local dump or from S3, after an integrity check.
+# Usage:
+#   erp-restore --file /var/backups/erp/erp-erp-<stamp>-<label>.dump [--db erp]
+#   erp-restore --from-s3 erp-erp-<stamp>-<label> --identity /root/age.key [--db erp]
+# The ERP container must be stopped by the caller.
+set -euo pipefail
+
+DB="${BACKUP_DB:-erp}"
+OWNER="${ERP_DB_USER:-odoo}"
+FILE=""
+S3_NAME=""
+IDENTITY=""
+FILESTORE_ROOT="${BACKUP_FILESTORE:-/opt/erp/data/filestore/erp}"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --file) FILE="$2"; shift 2 ;;
+    --from-s3) S3_NAME="$2"; shift 2 ;;
+    --identity) IDENTITY="$2"; shift 2 ;;
+    --db) DB="$2"; shift 2 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+if [[ -n "$S3_NAME" ]]; then
+  : "${BACKUP_S3_TARGET:?}" "${BACKUP_DIR:?}"
+  [[ -f "$IDENTITY" ]] || { echo "--identity <age key file> is required with --from-s3" >&2; exit 2; }
+  rclone copy --include "${S3_NAME}*" "$BACKUP_S3_TARGET" "$BACKUP_DIR"
+  for f in "$BACKUP_DIR/${S3_NAME}".*.age; do
+    age --decrypt --identity "$IDENTITY" --output "${f%.age}" "$f"
+    rm -f "$f"
+  done
+  FILE="$BACKUP_DIR/${S3_NAME}.dump"
+fi
+
+[[ -f "$FILE" ]] || { echo "dump not found: $FILE" >&2; exit 1; }
+BASE="${FILE%.dump}"
+DIR="$(dirname "$FILE")"
+
+echo ">> integrity check"
+( cd "$DIR" && sha256sum --check --status "$(basename "$BASE").sha256" )
+runuser -u postgres -- pg_restore --list "$FILE" > /dev/null
+
+echo ">> restoring database $DB from $(basename "$FILE")"
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -d postgres -c \
+  "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '${DB}' AND pid <> pg_backend_pid();" > /dev/null
+runuser -u postgres -- dropdb --if-exists "$DB"
+runuser -u postgres -- createdb --owner="$OWNER" --encoding=UTF8 --template=template0 "$DB"
+runuser -u postgres -- pg_restore --no-owner --role="$OWNER" --exit-on-error -d "$DB" "$FILE"
+
+if [[ -f "${BASE}.filestore.tar.gz" ]]; then
+  echo ">> restoring filestore"
+  OWNER_UID="$(stat -c %u "$(dirname "$FILESTORE_ROOT")")"
+  rm -rf "${FILESTORE_ROOT}.previous"
+  [[ -d "$FILESTORE_ROOT" ]] && mv "$FILESTORE_ROOT" "${FILESTORE_ROOT}.previous"
+  tar -C "$(dirname "$FILESTORE_ROOT")" -xzf "${BASE}.filestore.tar.gz"
+  chown -R "$OWNER_UID:$OWNER_UID" "$FILESTORE_ROOT"
+fi
+
+echo ">> restore completed"

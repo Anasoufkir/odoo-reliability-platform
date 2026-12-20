@@ -1,0 +1,26 @@
+; {{ ansible_managed }}
+[options]
+admin_passwd = {{ erp_admin_passwd }}
+db_host = {{ erp_db_host }}
+db_port = {{ erp_db_port }}
+db_user = {{ erp_db_user }}
+db_password = {{ erp_db_password }}
+db_name = {{ erp_db_name }}
+db_sslmode = {{ erp_db_sslmode }}
+dbfilter = ^{{ erp_db_name }}$
+list_db = False
+proxy_mode = True
+http_interface = 127.0.0.1
+http_port = {{ erp_http_port }}
+gevent_port = {{ erp_gevent_port }}
+workers = {{ erp_workers }}
+max_cron_threads = {{ erp_max_cron_threads }}
+limit_memory_soft = {{ erp_limit_memory_soft }}
+limit_memory_hard = {{ erp_limit_memory_hard }}
+limit_time_real = {{ erp_limit_time_real }}
+data_dir = /var/lib/odoo
+addons_path = /mnt/extra-addons
+; Logs go to stdout (docker json-file), collected by Alloy with the
+; worker PID kept in every line: "<date> <pid> <level> <db> <logger>: <msg>".
+logfile =
+log_level = info

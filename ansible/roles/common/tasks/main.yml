@@ -1,0 +1,58 @@
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Import users tasks
+  ansible.builtin.import_tasks: users.yml
+
+- name: Import SSH tasks
+  ansible.builtin.import_tasks: ssh.yml
+
+- name: Import firewall tasks
+  ansible.builtin.import_tasks: firewall.yml
+
+- name: Import fail2ban tasks
+  ansible.builtin.import_tasks: fail2ban.yml
+
+- name: Import automatic updates tasks
+  ansible.builtin.import_tasks: updates.yml
+
+- name: Apply kernel hardening sysctls
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/60-erp-hardening.conf
+    reload: true
+  loop: "{{ common_sysctls | dict2items }}"
+  vars:
+    common_sysctls:
+      net.ipv4.conf.all.rp_filter: 1
+      net.ipv4.conf.all.accept_redirects: 0
+      net.ipv6.conf.all.accept_redirects: 0
+      net.ipv4.conf.all.send_redirects: 0
+      net.ipv4.tcp_syncookies: 1
+      kernel.kptr_restrict: 2
+      fs.protected_hardlinks: 1
+      fs.protected_symlinks: 1
+  tags: [molecule-notest]
+
+- name: Limit journald disk usage
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/erp.conf
+    content: |
+      [Journal]
+      SystemMaxUse={{ common_journald_max_use }}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald

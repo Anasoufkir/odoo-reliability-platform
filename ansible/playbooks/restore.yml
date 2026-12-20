@@ -1,0 +1,66 @@
+# AN-05: restore a database from local storage or S3, with integrity check.
+# Local: ansible-playbook playbooks/restore.yml -e restore_file=/var/backups/erp/<name>.dump
+# S3:    ansible-playbook playbooks/restore.yml -e restore_s3_name=<name> -e restore_age_identity_file=~/.age/erp.key
+- name: Restore the ERP database
+  hosts: erp
+  become: true
+  serial: 1
+  tasks:
+    - name: Require a source
+      ansible.builtin.assert:
+        that: restore_file is defined or restore_s3_name is defined
+        fail_msg: "Pass -e restore_file=<path> or -e restore_s3_name=<backup name>"
+
+    - name: Copy the age identity temporarily (S3 restore only)
+      ansible.builtin.copy:
+        src: "{{ restore_age_identity_file }}"
+        dest: /root/.erp-restore-age.key
+        mode: "0600"
+      when: restore_s3_name is defined
+      no_log: true
+
+    - name: Restore with the ERP stopped
+      block:
+        - name: Enter maintenance mode
+          ansible.builtin.file:
+            path: "{{ erp_state_dir }}/maintenance"
+            state: touch
+            mode: "0644"
+
+        - name: Stop the ERP container
+          community.docker.docker_container:
+            name: "{{ erp_container_name }}"
+            state: stopped
+
+        - name: Run erp-restore
+          ansible.builtin.shell:
+            cmd: >-
+              set -a && . /etc/erp-backup/backup.env && set +a &&
+              /usr/local/sbin/erp-restore
+              {{ ('--file ' + restore_file) if restore_file is defined else ('--from-s3 ' + restore_s3_name + ' --identity /root/.erp-restore-age.key') }}
+            executable: /bin/bash
+          changed_when: true
+
+        - name: Start the ERP container
+          community.docker.docker_container:
+            name: "{{ erp_container_name }}"
+            state: started
+
+        - name: Smoke test
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ erp_http_port }}/web/health"
+            status_code: 200
+          register: restore_smoke
+          retries: 12
+          delay: 5
+          until: restore_smoke.status == 200
+      always:
+        - name: Leave maintenance mode
+          ansible.builtin.file:
+            path: "{{ erp_state_dir }}/maintenance"
+            state: absent
+
+        - name: Remove the age identity
+          ansible.builtin.file:
+            path: /root/.erp-restore-age.key
+            state: absent

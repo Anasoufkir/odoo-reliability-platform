@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+server {
+  listen 80;
+  listen [::]:80;
+  server_name {{ erp_fqdn }};
+
+  location /.well-known/acme-challenge/ {
+    root {{ nginx_webroot }};
+  }
+
+  location / {
+    return 503;
+  }
+}

@@ -1,0 +1,136 @@
+# AN-03: ERP release with pre-release backup, maintenance page, module
+# update, smoke test, switch and exit from maintenance. On any failure
+# the rescue block restores the previous version and database (AN-04).
+# Usage: ansible-playbook playbooks/release.yml -e erp_new_tag=18.0-2
+- name: Release a new ERP version
+  hosts: erp
+  become: true
+  serial: 1
+  vars:
+    release_log: /var/log/erp-release.log
+    release_modules: all
+  pre_tasks:
+    - name: Require the target version
+      ansible.builtin.assert:
+        that:
+          - erp_new_tag is defined
+          - erp_new_tag | length > 0
+        fail_msg: "Pass -e erp_new_tag=<image tag>"
+
+    - name: Read the current version
+      ansible.builtin.slurp:
+        src: "{{ erp_state_dir }}/current_version"
+      register: release_current
+
+    - name: Set release facts
+      ansible.builtin.set_fact:
+        erp_previous_tag: "{{ release_current.content | b64decode | trim }}"
+        release_started_at: "{{ now(utc=true).timestamp() | int }}"
+
+    - name: Skip when the version is already deployed
+      ansible.builtin.meta: end_host
+      when: erp_previous_tag == erp_new_tag
+
+  tasks:
+    - name: Pull the new image before any downtime
+      community.docker.docker_image_pull:
+        name: "{{ erp_image }}"
+        tag: "{{ erp_new_tag }}"
+
+    - name: Back up database and filestore
+      ansible.builtin.shell:
+        cmd: set -a && . /etc/erp-backup/backup.env && set +a && /usr/local/sbin/erp-backup --label pre-release-{{ erp_new_tag }}
+        executable: /bin/bash
+      register: release_backup
+      changed_when: true
+
+    - name: Remember the rollback point
+      vars:
+        release_rollback_point:
+          previous_tag: "{{ erp_previous_tag }}"
+          new_tag: "{{ erp_new_tag }}"
+          backup: "{{ release_backup.stdout_lines[-1] }}"
+          at: "{{ release_started_at }}"
+      ansible.builtin.copy:
+        dest: "{{ erp_state_dir }}/rollback.json"
+        content: "{{ release_rollback_point | to_nice_json }}\n"
+        mode: "0644"
+
+    - name: Run the release
+      block:
+        - name: Enter maintenance mode
+          ansible.builtin.file:
+            path: "{{ erp_state_dir }}/maintenance"
+            state: touch
+            mode: "0644"
+
+        - name: Record downtime start
+          ansible.builtin.set_fact:
+            release_downtime_start: "{{ now(utc=true).timestamp() }}"
+
+        - name: Stop the current ERP container
+          community.docker.docker_container:
+            name: "{{ erp_container_name }}"
+            state: stopped
+
+        - name: Update modules with the new version
+          ansible.builtin.command:
+            cmd: >-
+              docker run --rm --network host
+              -v {{ erp_base_dir }}/config/odoo.conf:/etc/odoo/odoo.conf:ro
+              -v {{ erp_base_dir }}/data:/var/lib/odoo
+              {{ erp_image }}:{{ erp_new_tag }}
+              odoo -d {{ erp_db_name }} -u {{ release_modules }} --stop-after-init --no-http
+          changed_when: true
+
+        - name: Start the new version
+          ansible.builtin.include_role:
+            name: erp
+          vars:
+            erp_image_tag: "{{ erp_new_tag }}"
+
+        - name: Smoke test through Nginx while still in maintenance
+          ansible.builtin.uri:
+            url: "https://{{ erp_fqdn }}/web/health"
+            status_code: 200
+            validate_certs: "{{ not (nginx_tls_self_signed | default(false)) }}"
+          register: release_smoke
+          retries: 12
+          delay: 5
+          until: release_smoke.status == 200
+
+        - name: Smoke test the login page on the backend
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ erp_http_port }}/web/login"
+            status_code: 200
+            return_content: true
+          register: release_login
+          failed_when: release_login.status != 200 or 'oe_login_form' not in release_login.content
+
+      rescue:
+        - name: Release failed, roll back
+          ansible.builtin.include_tasks: tasks/rollback-steps.yml
+
+        - name: Fail the play after rollback
+          ansible.builtin.fail:
+            msg: "Release {{ erp_new_tag }} failed and was rolled back to {{ erp_previous_tag }}"
+
+      always:
+        - name: Leave maintenance mode
+          ansible.builtin.file:
+            path: "{{ erp_state_dir }}/maintenance"
+            state: absent
+
+    - name: Log release timings (AN-03 evidence)
+      ansible.builtin.lineinfile:
+        path: "{{ release_log }}"
+        create: true
+        mode: "0644"
+        line: >-
+          {{ now(utc=true).isoformat() }} release {{ erp_previous_tag }} -> {{ erp_new_tag }}
+          total={{ (now(utc=true).timestamp() - (release_started_at | float)) | round(0) | int }}s
+          downtime={{ (now(utc=true).timestamp() - (release_downtime_start | float)) | round(0) | int }}s
+
+    - name: Show release timings
+      ansible.builtin.debug:
+        msg: "Downtime {{ (now(utc=true).timestamp() - (release_downtime_start | float)) | round(0) | int }} s, see {{ release_log }}"

@@ -1,0 +1,23 @@
+# AN-02: full environment on a blank Ubuntu 24.04 machine, no manual step.
+# AN-06: a second run must report changed=0.
+- name: Configure the ERP platform
+  hosts: erp
+  become: true
+  roles:
+    - role: common
+    - role: docker
+    - role: postgresql
+      when: erp_db_local | bool
+    - role: erp
+      when: deployment_mode == 'vm'
+    - role: nginx
+      when: deployment_mode == 'vm'
+    - role: k3s
+      when: deployment_mode == 'k8s'
+    - role: monitoring_agents
+    - role: monitoring
+      when: deployment_mode == 'vm'
+    - role: backup
+      when: erp_db_local | bool
+    - role: aiops
+      when: erp_db_local | bool

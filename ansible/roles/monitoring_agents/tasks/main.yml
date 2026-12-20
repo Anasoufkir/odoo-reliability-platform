@@ -1,0 +1,28 @@
+- name: Create exporter system users
+  ansible.builtin.user:
+    name: "{{ item.user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    groups: "{{ item.groups }}"
+  loop: "{{ monitoring_agents_exporters }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Create the textfile collector directory (backup metrics, BK-02)
+  ansible.builtin.file:
+    path: "{{ monitoring_agents_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install exporters
+  ansible.builtin.include_tasks: exporter.yml
+  loop: "{{ monitoring_agents_exporters }}"
+  loop_control:
+    loop_var: exporter
+    label: "{{ exporter.name }}"
+
+- name: Import Grafana Alloy tasks
+  ansible.builtin.import_tasks: alloy.yml

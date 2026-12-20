@@ -1,0 +1,14 @@
+aiops_dir: /opt/aiops
+aiops_user: aiops
+aiops_listen: 127.0.0.1:9095
+aiops_incidents_dir: /var/lib/aiops/incidents
+aiops_model: claude-opus-5-5
+aiops_effort: medium
+aiops_max_diagnoses_per_day: 20
+aiops_monthly_budget_usd: 5
+aiops_anthropic_api_key: "{{ vault_anthropic_api_key | default('') }}"
+aiops_grafana_url: http://127.0.0.1:3000/grafana
+aiops_grafana_token: "{{ vault_grafana_aiops_token | default('') }}"
+aiops_chat_webhook_url: "{{ vault_alert_webhook_url | default('') }}"
+erp_db_name: erp
+env_name: demo
