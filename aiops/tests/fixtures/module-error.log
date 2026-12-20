@@ -1,0 +1,4 @@
+erp|2026-12-20 18:30:00,100 95 ERROR erp odoo.http: Exception during request handling.
+erp|2026-12-20 18:30:00,101 95 ERROR erp odoo.http: Traceback (most recent call last): File "/mnt/extra-addons/chaos_broken_module/models/partner.py", line 12, in _compute_score KeyError: 'chaos_missing_field'
+erp|2026-12-20 18:30:05,300 96 ERROR erp odoo.http: Traceback (most recent call last): KeyError: 'chaos_missing_field'
+nginx|{"time":"2026-12-20T18:30:00+00:00","status":500,"uri":"/web/dataset/call_kw/res.partner/web_read","request_time":0.231}

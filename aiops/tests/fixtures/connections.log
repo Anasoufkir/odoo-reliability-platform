@@ -1,0 +1,3 @@
+postgresql|2026-12-20 18:20:00.010 UTC [6001] odoo@erp app=[unknown] FATAL:  sorry, too many clients already
+postgresql|2026-12-20 18:20:00.410 UTC [6002] odoo@erp app=[unknown] FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
+erp|2026-12-20 18:20:00,420 93 ERROR erp odoo.sql_db: Connection to the database failed

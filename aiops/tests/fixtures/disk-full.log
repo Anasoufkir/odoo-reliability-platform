@@ -1,0 +1,4 @@
+postgresql|2026-12-20 18:10:03.200 UTC [5120] odoo@erp app=odoo-91 ERROR:  could not extend file "base/16384/16754": No space left on device
+postgresql|2026-12-20 18:10:03.200 UTC [5120] odoo@erp app=odoo-91 HINT:  Check free disk space.
+erp|2026-12-20 18:10:03,210 91 ERROR erp odoo.sql_db: bad query: INSERT INTO "mail_message" ("body") VALUES ('hello jane.doe@example.com')
+erp|2026-12-20 18:10:03,211 91 ERROR erp odoo.http: Exception during request handling. psycopg2.errors.DiskFull: could not extend file

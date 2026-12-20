@@ -1,0 +1,2 @@
+nginx|2026/12/20 18:40:00 [info] 812#812: *4411 SSL_do_handshake() failed (SSL: error:0A000415:SSL routines::sslv3 alert certificate expired:SSL alert number 45) while SSL handshaking, client: 203.0.113.7, server: 0.0.0.0:443
+nginx|2026/12/20 18:40:15 [info] 812#812: *4420 SSL_do_handshake() failed (SSL: error:0A000415:SSL routines::sslv3 alert certificate expired:SSL alert number 45) while SSL handshaking, client: 203.0.113.7, server: 0.0.0.0:443

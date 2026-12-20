@@ -1,0 +1,7 @@
+postgresql|2026-12-20 18:00:00.101 UTC [4100] odoo@erp app=psql LOG:  statement: BEGIN; SELECT * FROM res_partner WHERE id = 1 FOR UPDATE;
+postgresql|2026-12-20 18:00:12.450 UTC [4242] odoo@erp app=odoo-87 LOG:  process 4242 still waiting for ShareLock on transaction 9731 after 1000.072 ms
+postgresql|2026-12-20 18:00:12.450 UTC [4242] odoo@erp app=odoo-87 DETAIL:  Process holding the lock: 4100. Wait queue: 4242.
+postgresql|2026-12-20 18:00:12.450 UTC [4242] odoo@erp app=odoo-87 STATEMENT:  UPDATE "res_partner" SET "write_date"='2026-12-20 18:00:11' WHERE id IN (1)
+erp|2026-12-20 18:02:11,522 87 WARNING erp odoo.service.server: Thread <Thread(odoo.service.http.request.140)> virtual real time limit (121/120s) reached.
+erp|2026-12-20 18:02:11,530 87 ERROR erp odoo.http: Exception during request handling.
+nginx|{"time":"2026-12-20T18:02:11+00:00","status":504,"uri":"/web/dataset/call_kw/res.partner/write","request_time":120.004}
