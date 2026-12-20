@@ -63,7 +63,7 @@ jobs:
       - name: shellcheck
         run: |
           docker run --rm -v "$PWD:/w" -w /w "$SHELLCHECK_IMAGE" \
-            sh -c 'shellcheck -x -S warning chaos/*.sh chaos/lib/*.sh scripts/*.sh scripts/ci/*.sh ansible/roles/backup/files/erp-*'
+            sh -c 'shellcheck -x -S warning local/chaos.sh chaos/*.sh chaos/lib/*.sh scripts/*.sh scripts/ci/*.sh ansible/roles/backup/files/erp-*'
       - name: ansible-lint
         run: |
           pip install -r ansible/requirements-dev.txt

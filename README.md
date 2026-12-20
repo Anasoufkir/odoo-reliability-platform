@@ -61,6 +61,14 @@ make aiops-diagnose
 
 `make help` liste toutes les cibles (release, rollback, restore, chaos, AWS).
 
+**Sans VPS**, tout tourne en local avec Docker ([docs/local-demo.md](docs/local-demo.md)) :
+
+```bash
+make local-up
+make local-chaos-lock
+make local-diagnose SCENARIO=lock
+```
+
 ### Ce qui est dans le dépôt
 
 | Brique | Dossier | Exigences |
@@ -126,6 +134,8 @@ make up
 make chaos-lock
 make aiops-diagnose
 ```
+
+Without a VPS, everything runs locally with Docker: `make local-up`, `make local-chaos-lock`, `make local-diagnose SCENARIO=lock` ([docs/local-demo.md](docs/local-demo.md)).
 
 ### How the AIOps module works
 

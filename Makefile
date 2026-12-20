@@ -63,7 +63,7 @@ lint-ansible: ## ansible-lint (production profile)
 	cd $(ANSIBLE_DIR) && ansible-lint
 
 lint-shell: ## shellcheck on every shell script
-	shellcheck -x -S warning chaos/*.sh chaos/lib/*.sh scripts/*.sh scripts/ci/*.sh ansible/roles/backup/files/erp-*
+	shellcheck -x -S warning local/chaos.sh chaos/*.sh chaos/lib/*.sh scripts/*.sh scripts/ci/*.sh ansible/roles/backup/files/erp-*
 
 lint-python: ## ruff and mypy on the AIOps package
 	cd aiops && ruff check . && ruff format --check . && mypy aiops
@@ -194,6 +194,35 @@ chaos-status-%: ## Show a scenario state (make chaos-status-lock)
 
 chaos-%: ## Start a scenario (make chaos-lock)
 	$(PLAYBOOK) playbooks/chaos.yml -e scenario=$* -e action=start
+
+##@ Local demo (Docker on your laptop, no VPS): lock connections module-error
+
+LOCAL ?= docker compose -f local/compose.yml
+SINCE ?= 10m
+
+.PHONY: local-up local-down local-ps local-logs local-diagnose
+local-up: ## Build and start Odoo, PostgreSQL, Loki, Alloy, Prometheus, Grafana locally
+	$(LOCAL) up -d --build
+	@for i in $$(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8069/web/health && break; sleep 5; done
+	@curl -sf -o /dev/null http://127.0.0.1:8069/web/health && echo "ERP: http://127.0.0.1:8069  Grafana: http://127.0.0.1:3000" || { echo "ERP not healthy, see: $(LOCAL) logs erp"; exit 1; }
+
+local-down: ## Stop the local stack and delete its data volumes
+	$(LOCAL) --profile tools down --volumes
+
+local-ps: ## Show the local containers
+	$(LOCAL) ps
+
+local-logs: ## Follow the ERP and PostgreSQL logs
+	$(LOCAL) logs -f erp db
+
+local-diagnose: ## AIOps diagnosis of the last SINCE (default 10m); SCENARIO=lock to benchmark
+	$(LOCAL) --profile tools run --rm --build aiops diagnose --since $(SINCE) --no-notify $(if $(SCENARIO),--scenario $(SCENARIO))
+
+local-chaos-stop-%: ## Stop a local scenario (make local-chaos-stop-lock)
+	local/chaos.sh $* stop
+
+local-chaos-%: ## Start a local scenario (make local-chaos-lock)
+	local/chaos.sh $* start
 
 ##@ AWS variant (TF-07): create for a demo, destroy right after
 

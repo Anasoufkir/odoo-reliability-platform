@@ -47,3 +47,6 @@ rendered/
 # Provider lock files: generate them once for every platform you use
 # (make tf-lock), then remove this rule and commit them.
 .terraform.lock.hcl
+
+# Local demo state and generated reports (copy the ones you keep on purpose)
+incidents/.local-chaos/

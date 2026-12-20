@@ -146,7 +146,7 @@ shellcheck:
   stage: lint
   image: $SHELLCHECK_IMAGE
   script:
-    - shellcheck -x -S warning chaos/*.sh chaos/lib/*.sh scripts/*.sh scripts/ci/*.sh ansible/roles/backup/files/erp-*
+    - shellcheck -x -S warning local/chaos.sh chaos/*.sh chaos/lib/*.sh scripts/*.sh scripts/ci/*.sh ansible/roles/backup/files/erp-*
 
 helm-lint:
   stage: lint

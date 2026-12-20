@@ -1,0 +1,74 @@
+// Local demo: collect the logs of the containers labelled logging.service
+// (erp, postgresql), add the service, env and pid labels, send to Loki.
+
+discovery.docker "local" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+}
+
+discovery.relabel "local" {
+  targets = discovery.docker.local.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_logging_service"]
+    regex         = ""
+    action        = "drop"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_logging_service"]
+    target_label  = "service"
+  }
+
+  rule {
+    target_label = "env"
+    replacement  = "local"
+  }
+}
+
+loki.source.docker "local" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.local.output
+  forward_to = [loki.process.local.receiver]
+}
+
+loki.process "local" {
+  // Odoo: "<date> <time> <pid> <LEVEL> <db> <logger>: <message>"
+  stage.match {
+    selector = "{service=\"erp\"}"
+
+    stage.multiline {
+      firstline     = "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"
+      max_wait_time = "3s"
+    }
+
+    stage.regex {
+      expression = "^\\S+ \\S+ (?P<pid>\\d+) (?P<level>[A-Z]+) "
+    }
+
+    stage.labels {
+      values = { pid = "", level = "" }
+    }
+  }
+
+  // PostgreSQL: "<ts> <tz> [<pid>] <user>@<db> app=<application_name> <LEVEL>:"
+  stage.match {
+    selector = "{service=\"postgresql\"}"
+
+    stage.regex {
+      expression = "^\\S+ \\S+ \\S+ \\[(?P<pid>\\d+)\\] (?:\\S+@\\S+ app=\\S* )?(?P<level>[A-Z]+\\d?):"
+    }
+
+    stage.labels {
+      values = { pid = "", level = "" }
+    }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

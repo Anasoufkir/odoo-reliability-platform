@@ -1,0 +1,133 @@
+# Local demo stack: Odoo 18 + PostgreSQL 16 + Loki + Alloy + Prometheus +
+# Grafana + the AIOps CLI, all in Docker on your laptop. Not for production:
+# fixed demo passwords, no TLS. Ports are bound to 127.0.0.1 only.
+#   make local-up / make local-chaos-lock / make local-diagnose / make local-down
+name: odoo-reliability-local
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+      POSTGRES_DB: postgres
+    command:
+      - postgres
+      - -c
+      - log_lock_waits=on
+      - -c
+      - deadlock_timeout=1s
+      - -c
+      - "log_line_prefix=%m [%p] %q%u@%d app=%a "
+      - -c
+      - max_connections=40
+      - -c
+      - log_min_duration_statement=1000
+    labels:
+      logging.service: postgresql
+    logging: *logging
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  erp-init:
+    build: ../docker/erp
+    image: odoo-reliability/erp:local
+    environment: &odoo-env
+      HOST: db
+      USER: odoo
+      PASSWORD: odoo
+    command: ["odoo", "-d", "erp", "-i", "base,web,erp_ops_health", "--without-demo=all", "--stop-after-init", "--no-http"]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - erp-data:/var/lib/odoo
+    restart: "no"
+
+  erp:
+    image: odoo-reliability/erp:local
+    environment: *odoo-env
+    command: ["odoo", "-d", "erp", "--db-filter=^erp$", "--workers=2", "--max-cron-threads=0", "--proxy-mode"]
+    labels:
+      logging.service: erp
+    logging: *logging
+    depends_on:
+      erp-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:8069:8069"
+    volumes:
+      - erp-data:/var/lib/odoo
+
+  loki:
+    image: grafana/loki:3.7.9
+    command: ["-config.file=/etc/loki/local.yaml"]
+    volumes:
+      - ./loki.yaml:/etc/loki/local.yaml:ro
+    ports:
+      - "127.0.0.1:3100:3100"
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:12345:12345"
+    depends_on:
+      - loki
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/local.yaml:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  aiops:
+    profiles: [tools]
+    build:
+      context: ../aiops
+      dockerfile: ../local/aiops.Dockerfile
+    image: odoo-reliability/aiops:local
+    environment:
+      AIOPS_ENV: local
+      AIOPS_LOKI_URL: http://loki:3100
+      AIOPS_PROMETHEUS_URL: http://prometheus:9090
+      AIOPS_PG_DSN: postgresql://odoo:odoo@db:5432/erp
+      AIOPS_INCIDENTS_DIR: /incidents
+      AIOPS_PROMPTS_DIR: /app/prompts
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AIOPS_DISABLE_LLM: ${AIOPS_DISABLE_LLM:-1}
+      AIOPS_CHAOS_STATE_DIR: /incidents/.local-chaos
+    volumes:
+      - ../incidents:/incidents
+
+volumes:
+  db-data:
+  erp-data:

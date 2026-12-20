@@ -1,0 +1,62 @@
+# Local demo (Docker, no VPS)
+
+Runs Odoo 18, PostgreSQL 16, Loki, Grafana Alloy, Prometheus, Grafana and the
+AIOps CLI on your laptop with Docker Compose (`local/compose.yml`). It shows the
+log pipeline (labels `service`, `env`, `pid`), three chaos scenarios and the
+AIOps diagnosis. Demo passwords, no TLS, ports bound to 127.0.0.1 only.
+
+Not covered locally: Nginx/TLS (`cert-expired`), disk filling (`disk-full`),
+Alertmanager, SLO rules and backups. Those run on the VPS.
+
+## Prerequisites
+
+- Docker Engine 24+ or Docker Desktop with Compose v2 (`docker compose version`).
+- About 6 GB of free disk space (images) and 4 GB of RAM for Docker.
+- `make`, `curl`, `bash` (on Windows: WSL 2).
+
+## Run
+
+```bash
+make local-up
+make local-chaos-lock
+make local-diagnose SCENARIO=lock
+make local-chaos-stop-lock
+```
+
+- ERP: http://127.0.0.1:8069 (database `erp`, user `admin`, password `admin`; change it at first login).
+- Grafana (anonymous): http://127.0.0.1:3000, Explore > Loki: `{service="postgresql"} |= "still waiting"`.
+- Reports: `incidents/*.md`, measurements: `incidents/benchmark.csv`.
+
+The first `make local-up` builds the ERP image and initialises the database
+(a few minutes). `make local-diagnose` builds the AIOps image the first time.
+
+## Scenarios
+
+| Command | What happens | Expected category |
+|---|---|---|
+| `make local-chaos-lock` | `LOCK TABLE res_users` held 5 min, login requests wait | `lock_contention` |
+| `make local-chaos-connections` | 45 idle sessions against `max_connections=40` | `connection_saturation` |
+| `make local-chaos-module-error` | installs `chaos/addons/chaos_broken_module`, calls the broken route | `application_error` |
+
+Stop each one with `make local-chaos-stop-<name>`. Wait a minute between two
+scenarios, or use a short window (`SINCE=2m`), so that the lines of the
+previous incident do not weigh on the next diagnosis.
+
+## With the LLM
+
+The rules engine answers by default (`AIOPS_DISABLE_LLM=1`). To try the LLM:
+
+```bash
+export ANTHROPIC_API_KEY=...
+AIOPS_DISABLE_LLM=0 make local-diagnose SCENARIO=lock
+```
+
+The monthly budget and the daily cap of the AIOps module still apply.
+
+## Clean up
+
+```bash
+make local-down
+```
+
+This removes the containers and the local volumes (database, filestore, Loki).
