@@ -1,0 +1,148 @@
+# Odoo Reliability Platform
+
+[Français](#français) · [English](#english)
+
+---
+
+## Français
+
+**Une plateforme qui déploie, exploite et diagnostique un ERP open source (Odoo 18 + PostgreSQL 16) en production, pour montrer à une équipe d'exploitation ce qu'une chaîne DevOps/SRE complète apporte : installation en une commande, mises en production sûres, SLO, sauvegardes testées et diagnostic d'incident assisté par IA.**
+
+Projet vitrine personnel. Aucun code, nom ou donnée de client réel.
+
+### Architecture
+
+```mermaid
+flowchart LR
+  user([Utilisateurs]) -->|HTTPS| nginx[Nginx + Let's Encrypt]
+  nginx --> odoo[Odoo 18]
+  odoo --> pg[(PostgreSQL 16)]
+  alloy[Alloy] --> loki[(Loki)]
+  alloy --> prom[Prometheus]
+  prom --> am[Alertmanager]
+  am -->|webhook| aiops[AIOps]
+  aiops --> loki
+  aiops --> prom
+  aiops --> pg
+  aiops -->|contexte anonymisé| llm[[LLM]]
+  pg -->|dumps chiffrés| s3[(S3)]
+  gitlab[GitLab CI] --> argocd[ArgoCD sur k3s]
+  gitlab -->|OIDC| aws[Variante AWS]
+```
+
+Détails : [docs/architecture.md](docs/architecture.md) (schéma complet et décisions ADR).
+
+### Résultats
+
+Les objectifs viennent du cahier des charges. La colonne « mesuré » est remplie uniquement à partir de mesures réelles (preuves dans [docs/acceptance.md](docs/acceptance.md)).
+
+| Indicateur | Objectif | Mesuré |
+|---|---|---|
+| Environnement complet depuis une machine vierge | < 2 h, une commande | à mesurer |
+| Montée de version | < 1 h | à mesurer |
+| Coupure pendant une mise en production | < 5 min | à mesurer |
+| Disponibilité (SLO) | 99,9 % sur 30 jours | à mesurer |
+| Diagnostic AIOps | bonne cause en < 5 min, 4 scénarios sur 5 | à mesurer |
+| PRA complet chronométré | < 2 h | à mesurer |
+| Vulnérabilités critiques non justifiées | 0 | à mesurer |
+| Coût mensuel (VPS + LLM) | < 30 € | à mesurer |
+
+<!-- GIF de 20 s : incident déclenché, alerte, diagnostic AIOps (docs/media/demo.gif) -->
+
+### Lancer la démo
+
+Prérequis : un VPS OVHcloud Ubuntu 24.04, un jeton API OVHcloud, un projet GitLab (state Terraform), Terraform, Ansible et `make`. Configuration : `.env` (depuis `.env.example`), `terraform/envs/demo-vps/terraform.tfvars` et le coffre Ansible (`ansible/inventories/vps/vault.example.yml`).
+
+```bash
+make up
+make chaos-lock
+make aiops-diagnose
+```
+
+`make help` liste toutes les cibles (release, rollback, restore, chaos, AWS).
+
+### Ce qui est dans le dépôt
+
+| Brique | Dossier | Exigences |
+|---|---|---|
+| Infrastructure as code | `terraform/` | TF-01 à TF-07 |
+| Configuration et mises en production | `ansible/` | AN-01 à AN-07 |
+| Image, Kubernetes, GitOps | `docker/`, `k8s/` | K8-01 à K8-06 |
+| CI/CD | `.gitlab-ci.yml`, `.github/` | CI-01 à CI-05 |
+| Observabilité, SLO | `observability/` | OB-01 à OB-07 |
+| AIOps | `aiops/` | AI-01 à AI-08 |
+| Incidents reproductibles | `chaos/` | AI-07 |
+| Sauvegardes, PRA | `ansible/roles/backup`, `docs/pra.md` | BK-01 à BK-03 |
+
+### Documentation
+
+- [Architecture et ADR](docs/architecture.md)
+- [SLO, error budget, politique de gel](docs/slo.md)
+- [PRA et chronométrage](docs/pra.md)
+- [Runbooks (un par alerte)](docs/runbooks/README.md)
+- [Post-mortems](docs/postmortems/)
+- [CI/CD et variables](docs/ci.md) · [Sécurité](docs/security.md)
+- [Scénarios chaos et résultats](chaos/README.md)
+- [Critères d'acceptation](docs/acceptance.md) · [Fiches entretien](docs/interview/README.md)
+- Vidéo de démonstration : à venir
+
+### Écarts assumés par rapport au cahier des charges
+
+Odoo 18 au lieu de 17 (image officielle 17 plus publiée), Grafana Alloy au lieu de Promtail (fin de vie), verrou S3 natif au lieu de DynamoDB (déprécié), VPS existant référencé par défaut (commander un VPS est facturé). Justifications dans les [ADR](docs/architecture.md#decisions-adr).
+
+---
+
+## English
+
+**A platform that deploys, operates and diagnoses an open source ERP (Odoo 18 + PostgreSQL 16) in production, to show an operations team what a full DevOps/SRE chain brings: one-command setup, safe releases, SLOs, tested backups and AI-assisted incident diagnosis.**
+
+Personal showcase project. No real customer code, name or data.
+
+### Architecture
+
+See the diagram above and [docs/architecture.md](docs/architecture.md).
+
+### Results
+
+Targets come from the project brief. The "measured" column is filled only from real measurements (proofs in [docs/acceptance.md](docs/acceptance.md)).
+
+| Indicator | Target | Measured |
+|---|---|---|
+| Full environment from a blank machine | < 2 h, one command | to be measured |
+| ERP version upgrade | < 1 h | to be measured |
+| Downtime during a release | < 5 min | to be measured |
+| Availability (SLO) | 99.9 % over 30 days | to be measured |
+| AIOps diagnosis | right cause in < 5 min, 4 scenarios out of 5 | to be measured |
+| Timed full disaster recovery | < 2 h | to be measured |
+| Unjustified critical vulnerabilities | 0 | to be measured |
+| Monthly cost (VPS + LLM) | < 30 EUR | to be measured |
+
+### Run the demo
+
+Prerequisites: an OVHcloud VPS on Ubuntu 24.04, an OVHcloud API token, a GitLab project (Terraform state), Terraform, Ansible and `make`. Configure `.env` (from `.env.example`), `terraform/envs/demo-vps/terraform.tfvars` and the Ansible Vault (`ansible/inventories/vps/vault.example.yml`).
+
+```bash
+make up
+make chaos-lock
+make aiops-diagnose
+```
+
+### How the AIOps module works
+
+1. Triggered by an Alertmanager webhook or `aiops diagnose --since 15m`.
+2. Collects the incident window from Loki (Odoo, PostgreSQL, Nginx), Prometheus and `pg_stat_activity` / `pg_blocking_pids`.
+3. Correlates each Odoo worker, PostgreSQL backend and error by PID (`application_name = odoo-<pid>`).
+4. Sends a reduced, anonymised context to the LLM with a versioned prompt; the answer must follow a JSON schema.
+5. Guardrails: every piece of evidence must quote a real log line verbatim, otherwise it is dropped and the confidence lowered; destructive commands are flagged; nothing is executed.
+6. Writes the report to the alert channel, a Grafana annotation and `incidents/`. A rules engine answers when the LLM is disabled or out of budget.
+
+### Development
+
+```bash
+make lint
+make test
+```
+
+### License
+
+[MIT](LICENSE)
