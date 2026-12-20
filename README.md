@@ -42,10 +42,14 @@ Les objectifs viennent du cahier des charges. La colonne « mesuré » est rempl
 | Montée de version | < 1 h | à mesurer |
 | Coupure pendant une mise en production | < 5 min | à mesurer |
 | Disponibilité (SLO) | 99,9 % sur 30 jours | à mesurer |
-| Diagnostic AIOps | bonne cause en < 5 min, 4 scénarios sur 5 | à mesurer |
+| Diagnostic AIOps | bonne cause en < 5 min, 4 scénarios sur 5 | Démo locale Docker, moteur `rules` : 4 diagnostics justes sur 5 essais, les justes en 15 à 72 s ; 3 scénarios testés sur 5 (lock, connections, module-error). L'erreur (module-error) date d'avant le correctif `4a0ee86` ; l'essai suivant est juste ([benchmark](incidents/benchmark.csv)). Sur le VPS : à mesurer |
 | PRA complet chronométré | < 2 h | à mesurer |
 | Vulnérabilités critiques non justifiées | 0 | à mesurer |
 | Coût mensuel (VPS + LLM) | < 30 € | à mesurer |
+
+Démo locale, scénario `lock` : les attentes de verrou PostgreSQL vues dans Grafana pendant l'incident ([autres captures](docs/local-demo.md#captures)).
+
+![Attentes de verrou PostgreSQL dans Grafana](docs/img/local-grafana-lock-waits.png)
 
 <!-- GIF de 20 s : incident déclenché, alerte, diagnostic AIOps (docs/media/demo.gif) -->
 
@@ -120,7 +124,7 @@ Targets come from the project brief. The "measured" column is filled only from r
 | ERP version upgrade | < 1 h | to be measured |
 | Downtime during a release | < 5 min | to be measured |
 | Availability (SLO) | 99.9 % over 30 days | to be measured |
-| AIOps diagnosis | right cause in < 5 min, 4 scenarios out of 5 | to be measured |
+| AIOps diagnosis | right cause in < 5 min, 4 scenarios out of 5 | Local Docker demo, `rules` engine: 4 right diagnoses out of 5 runs, the right ones in 15 to 72 s; 3 scenarios tested out of 5 (lock, connections, module-error). The miss (module-error) predates fix `4a0ee86`; the next run is right ([benchmark](incidents/benchmark.csv)). On the VPS: to be measured |
 | Timed full disaster recovery | < 2 h | to be measured |
 | Unjustified critical vulnerabilities | 0 | to be measured |
 | Monthly cost (VPS + LLM) | < 30 EUR | to be measured |

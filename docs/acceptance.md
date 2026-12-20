@@ -13,7 +13,7 @@ A box is ticked only with a proof stored in `docs/evidence/` and linked here.
 | 5 | Une MR modifiant `k8s/` est déployée par ArgoCD sans commande manuelle | K8-04 | capture ArgoCD (sync automatique) + lien MR | | [ ] |
 | 6 | Le pipeline d'une MR affiche le `terraform plan` en commentaire ; `apply` manuel | CI-01, CI-03 | capture du commentaire + job `apply-demo-vps` manuel | | [ ] |
 | 7 | Dashboard SLO (SLI, budget, burn rate) ; alerte burn rate pendant un chaos | OB-04, OB-05 | capture du dashboard + notification Alertmanager | | [ ] |
-| 8 | 5 scénarios chaos ; bonne cause en < 5 min pour au moins 4 sur 5 | AI-07, AI-08 | `benchmark.csv` + tableau de `chaos/README.md` | | [ ] |
+| 8 | 5 scénarios chaos ; bonne cause en < 5 min pour au moins 4 sur 5 | AI-07, AI-08 | `benchmark.csv` + tableau de `chaos/README.md` | Partielle : démo locale, 3 scénarios sur 5 ([benchmark](../incidents/benchmark.csv), [tableau](../chaos/README.md#local-docker-runs-2026-12-20)) ; VPS à faire | [ ] |
 | 9 | Chaque diagnostic cite des lignes de log réelles ; aucune action automatique | AI-05 | rapports `incidents/*.md` ; code `aiops/guardrails.py` | | [ ] |
 | 10 | Trivy et gitleaks au vert ; aucun secret dans l'historique | SE-04 | jobs CI `trivy-*`, `gitleaks` | | [ ] |
 | 11 | Restauration hebdomadaire testée et visible dans Grafana | BK-02 | panneau « Restore test » + métrique `erp_backup_restore_test_success` | | [ ] |

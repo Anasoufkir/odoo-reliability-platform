@@ -51,6 +51,23 @@ older lines weigh less than fresh ones.
 The `connections` scenario runs its 45 idle clients in a separate container
 (`chaos-connections`, profile `chaos`); stopping it removes that container.
 
+## Captures
+
+Taken during the local runs of 2026-12-20.
+
+ERP dashboard: Odoo errors per minute and log lines by level (the Nginx panels
+are empty locally).
+
+![ERP dashboard](img/local-grafana-erp.png)
+
+PostgreSQL dashboard (postgres_exporter):
+
+![PostgreSQL dashboard](img/local-grafana-postgresql.png)
+
+Lock waits during the `lock` scenario:
+
+![Lock waits](img/local-grafana-lock-waits.png)
+
 ## With the LLM
 
 The rules engine answers by default (`AIOPS_DISABLE_LLM=1`). To try the LLM:

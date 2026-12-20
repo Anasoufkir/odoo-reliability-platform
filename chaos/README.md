@@ -53,7 +53,20 @@ Each run appends a line to `/var/lib/aiops/incidents/benchmark.csv`.
   restores it anyway.
 - Every action is logged in `/var/log/erp-chaos.log`.
 
-## Results (to fill from real runs)
+## Local Docker runs (2026-12-20)
+
+Measured with `make local-chaos-<name>` and `make local-diagnose SCENARIO=<name>`
+(rules engine, no LLM), from `incidents/benchmark.csv`. No Alertmanager locally.
+
+| Date (UTC) | Scenario | AIOps category | Correct | Confidence | Time to diagnosis | Notes |
+|---|---|---|---|---|---|---|
+| 2026-12-20 22:59 | lock | lock_contention | yes | high | 71.8 s | |
+| 2026-12-20 23:01 | connections | connection_saturation | yes | medium | 15.2 s | |
+| 2026-12-20 23:01 | module-error | connection_saturation | no | medium | 12.0 s | stale lines of the previous scenario in the window; fixed in `4a0ee86` |
+| 2026-12-20 23:18 | module-error | application_error | yes | medium | 54.3 s | after the fix |
+| 2026-12-20 23:33 | lock | lock_contention | yes | high | 53.1 s | |
+
+## Results on the VPS (to fill from real runs)
 
 | Date | Scenario | Alert fired (time from start) | AIOps category | Correct | Time to diagnosis | Notes |
 |---|---|---|---|---|---|---|
