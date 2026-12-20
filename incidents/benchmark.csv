@@ -3,3 +3,4 @@ date,scenario,expected,found,correct,confidence,engine,time_to_diagnosis_s,analy
 2026-12-20T23:01:26+00:00,connections,connection_saturation,connection_saturation,True,medium,rules,15.2,0.3,20261220T230125Z-manual-diagnosis.md
 2026-12-20T23:01:47+00:00,module-error,application_error,connection_saturation,False,medium,rules,12.0,0.2,20261220T230147Z-manual-diagnosis.md
 2026-12-20T23:18:48+00:00,module-error,application_error,application_error,True,medium,rules,54.3,0.2,20261220T231848Z-manual-diagnosis.md
+2026-12-20T23:33:53+00:00,lock,lock_contention,lock_contention,True,high,rules,53.1,0.2,20261220T233352Z-manual-diagnosis.md
