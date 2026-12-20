@@ -1,0 +1,2 @@
+# Extra Python dependencies for custom addons (pinned).
+python-json-logger==3.3.0

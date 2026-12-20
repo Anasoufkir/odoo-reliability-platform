@@ -1,0 +1,3 @@
+# Each ignored finding must be justified (K8-01). Format: <CVE> # reason, review date
+# Example:
+# CVE-0000-00000 # in a build-only package removed from the runtime stage, review 2027-01-31
