@@ -53,7 +53,15 @@ The `connections` scenario runs its 45 idle clients in a separate container
 
 ## Captures
 
-Taken during the local runs of 2026-12-20.
+What one run looks like, end to end (lock scenario):
+
+![Lock incident: inject, observe, diagnose, report](img/demo-lock-incident.gif)
+
+AIOps output for the module-error scenario:
+
+![AIOps diagnosis of module-error](img/demo-aiops-module-error.png)
+
+Measurement runs of 2026-12-20 (the figures in `incidents/benchmark.csv`):
 
 ERP dashboard: Odoo errors per minute and log lines by level (the Nginx panels
 are empty locally).

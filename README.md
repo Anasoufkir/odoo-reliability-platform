@@ -10,6 +10,8 @@
 
 Projet vitrine personnel. Aucun code, nom ou donnée de client réel.
 
+![Incident de verrou injecté, vu dans Grafana puis diagnostiqué par le module AIOps](docs/img/demo-lock-incident.gif)
+
 ### Architecture
 
 ```mermaid
@@ -47,11 +49,19 @@ Les objectifs viennent du cahier des charges. La colonne « mesuré » est rempl
 | Vulnérabilités critiques non justifiées | 0 | à mesurer |
 | Coût mensuel (VPS + LLM) | < 30 € | à mesurer |
 
-Démo locale, scénario `lock` : les attentes de verrou PostgreSQL vues dans Grafana pendant l'incident ([autres captures](docs/local-demo.md#captures)).
+### En images
 
-![Attentes de verrou PostgreSQL dans Grafana](docs/img/local-grafana-lock-waits.png)
+Captures prises pendant de vraies exécutions de la [démo locale](docs/local-demo.md) (Docker, moteur `rules`). Les durées visibles sur ces captures viennent d'essais de démonstration, pas du tableau ci-dessus.
 
-<!-- GIF de 20 s : incident déclenché, alerte, diagnostic AIOps (docs/media/demo.gif) -->
+| | |
+|---|---|
+| **Verrou injecté** : connexions, verrous et requête bloquée dans le dashboard PostgreSQL ![](docs/img/demo-grafana-postgresql-lock.png) | **Diagnostic AIOps** : la cause et la ligne de log réelle citée ![](docs/img/demo-aiops-lock.png) |
+| **Module cassé** : pic d'erreurs Odoo dans le dashboard ERP ![](docs/img/demo-grafana-erp-errors.png) | **Diagnostic AIOps** du module cassé ![](docs/img/demo-aiops-module-error.png) |
+| **Rapport d'incident** : chaîne de PID et actions recommandées, jamais exécutées ![](docs/img/demo-aiops-report.png) | **L'ERP** : Odoo 18 dans la stack locale ![](docs/img/demo-odoo-apps.png) |
+
+Vos propres captures du 20/12/2026 : [docs/local-demo.md](docs/local-demo.md#captures).
+
+<!-- GIF VPS à venir : alerte Alertmanager -> diagnostic (docs/media/demo.gif) -->
 
 ### Lancer la démo
 
@@ -110,6 +120,8 @@ Odoo 18 au lieu de 17 (image officielle 17 plus publiée), Grafana Alloy au lieu
 
 Personal showcase project. No real customer code, name or data.
 
+![Injected lock incident, seen in Grafana then diagnosed by the AIOps module](docs/img/demo-lock-incident.gif)
+
 ### Architecture
 
 See the diagram above and [docs/architecture.md](docs/architecture.md).
@@ -128,6 +140,16 @@ Targets come from the project brief. The "measured" column is filled only from r
 | Timed full disaster recovery | < 2 h | to be measured |
 | Unjustified critical vulnerabilities | 0 | to be measured |
 | Monthly cost (VPS + LLM) | < 30 EUR | to be measured |
+
+### Screenshots
+
+Taken during real runs of the [local demo](docs/local-demo.md) (Docker, `rules` engine). Durations on these screenshots come from demo runs, not from the table above.
+
+| | |
+|---|---|
+| **Injected lock**: connections, locks and blocked query in the PostgreSQL dashboard ![](docs/img/demo-grafana-postgresql-lock.png) | **AIOps diagnosis**: the cause and the real log line it cites ![](docs/img/demo-aiops-lock.png) |
+| **Broken module**: Odoo error spike in the ERP dashboard ![](docs/img/demo-grafana-erp-errors.png) | **AIOps diagnosis** of the broken module ![](docs/img/demo-aiops-module-error.png) |
+| **Incident report**: PID chain and recommended actions, never executed ![](docs/img/demo-aiops-report.png) | **The ERP**: Odoo 18 in the local stack ![](docs/img/demo-odoo-apps.png) |
 
 ### Run the demo
 

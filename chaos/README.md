@@ -55,6 +55,8 @@ Each run appends a line to `/var/lib/aiops/incidents/benchmark.csv`.
 
 ## Local Docker runs (2026-12-20)
 
+![AIOps diagnosis during the lock scenario](../docs/img/demo-aiops-lock.png)
+
 Measured with `make local-chaos-<name>` and `make local-diagnose SCENARIO=<name>`
 (rules engine, no LLM), from `incidents/benchmark.csv`. No Alertmanager locally.
 
