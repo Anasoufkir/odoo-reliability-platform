@@ -3,3 +3,5 @@ vps_service_name  = "vps-xxxxxxxx.vps.ovh.net"
 dns_zone          = "anasoufkir.com"
 dns_subdomain     = "erp"
 ssh_allowed_cidrs = ["203.0.113.10/32"]
+# false if the DNS zone is not hosted at OVHcloud (create the A record by hand)
+manage_dns        = true

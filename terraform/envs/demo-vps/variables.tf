@@ -26,3 +26,9 @@ variable "ssh_allowed_cidrs" {
   type        = list(string)
   default     = ["0.0.0.0/0"]
 }
+
+variable "manage_dns" {
+  description = "Create the A record in the OVHcloud DNS zone. Set to false when the zone is hosted elsewhere."
+  type        = bool
+  default     = true
+}
