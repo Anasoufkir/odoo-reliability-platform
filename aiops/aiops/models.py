@@ -80,6 +80,7 @@ class IncidentContext:
     # Anonymised text of each cited line, exactly as the analyzer saw it.
     rendered: dict[str, str] = field(default_factory=dict)
     repeats: dict[str, int] = field(default_factory=dict)  # ref -> occurrences after dedup
+    last_seen: dict[str, datetime] = field(default_factory=dict)  # ref -> latest occurrence
 
     def line(self, ref: str) -> LogLine | None:
         return next((entry for entry in self.logs if entry.ref == ref), None)

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from collections import OrderedDict
+from datetime import datetime
 
 from aiops.anonymize import Anonymizer
 from aiops.models import IncidentContext, LogLine
@@ -34,8 +35,14 @@ def select_lines(lines: list[LogLine], max_lines: int) -> list[tuple[LogLine, in
 
 def assign_refs(ctx: IncidentContext, max_lines: int) -> list[tuple[LogLine, int]]:
     picked = select_lines(ctx.logs, max_lines)
+    latest: dict[str, datetime] = {}
+    for line in ctx.logs:
+        key = _signature(line)
+        if key not in latest or line.timestamp > latest[key]:
+            latest[key] = line.timestamp
     for index, (line, _) in enumerate(picked, start=1):
         line.ref = f"L{index:03d}"
+        ctx.last_seen[line.ref] = latest[_signature(line)]
     kept = {id(line) for line, _ in picked}
     ctx.logs = [line for line in ctx.logs if id(line) in kept]
     return picked

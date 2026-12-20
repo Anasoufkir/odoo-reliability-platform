@@ -72,3 +72,74 @@ def test_fresh_error_burst_beats_stale_lock_line(settings):
     ctx = IncidentContext(start=START, end=END, env="test", logs=[stale, *burst])
     diagnosis, _ = pipeline.analyze(ctx, settings, use_llm=False)
     assert diagnosis.category == Category.APPLICATION_ERROR
+
+
+TOO_MANY = "sorry, too many clients already"
+
+
+def test_fresh_tracebacks_beat_older_connection_burst(settings):
+    """Real local run (2026-12-20): 64 'too many clients' lines left by the connections
+    scenario, last seen two minutes before the end, must not win over the twenty
+    tracebacks of the module-error scenario that followed it."""
+    from datetime import timedelta
+
+    from aiops import pipeline
+    from aiops.models import Category, IncidentContext, LogLine
+
+    from .conftest import END
+
+    rejected = [
+        LogLine(
+            service="postgresql",
+            timestamp=END - timedelta(seconds=150 - i),
+            text=f"2026-12-20 23:03:27.965 UTC [{400 + i}] odoo@erp app=[unknown] FATAL:  {TOO_MANY}",
+            pid=400 + i,
+            level="FATAL",
+        )
+        for i in range(64)
+    ]
+    tracebacks = [
+        LogLine(
+            service="erp",
+            timestamp=END - timedelta(seconds=40 - i),
+            text="ERROR erp odoo.http: Exception during request handling.\nTraceback (most recent call last):",
+            pid=17,
+            level="ERROR",
+        )
+        for i in range(20)
+    ]
+    # Same ten-minute window as `make local-diagnose`.
+    ctx = IncidentContext(start=END - timedelta(minutes=10), end=END, env="test", logs=[*rejected, *tracebacks])
+    diagnosis, _ = pipeline.analyze(ctx, settings, use_llm=False)
+    assert diagnosis.category == Category.APPLICATION_ERROR
+
+
+def test_ongoing_burst_keeps_its_weight(settings):
+    """A burst that is still going on at the end of the window is not faded out."""
+    from datetime import timedelta
+
+    from aiops import pipeline
+    from aiops.models import Category, IncidentContext, LogLine
+
+    from .conftest import END, START
+
+    old_traceback = LogLine(
+        service="erp",
+        timestamp=START + timedelta(seconds=5),
+        text="ERROR erp odoo.http: Exception during request handling.\nTraceback (most recent call last):",
+        pid=17,
+        level="ERROR",
+    )
+    rejected = [
+        LogLine(
+            service="postgresql",
+            timestamp=END - timedelta(seconds=30 - i),
+            text=f"2026-12-20 23:03:27.965 UTC [{400 + i}] odoo@erp app=[unknown] FATAL:  {TOO_MANY}",
+            pid=400 + i,
+            level="FATAL",
+        )
+        for i in range(30)
+    ]
+    ctx = IncidentContext(start=START, end=END, env="test", logs=[old_traceback, *rejected])
+    diagnosis, _ = pipeline.analyze(ctx, settings, use_llm=False)
+    assert diagnosis.category == Category.CONNECTION_SATURATION

@@ -23,6 +23,9 @@ SCENARIOS = {
     "cert-expired": "tls_certificate",
 }
 CHAOS_STATE_DIR = Path(os.environ.get("AIOPS_CHAOS_STATE_DIR", "/var/lib/erp-chaos"))
+# Lines logged just before the scenario marker still belong to it (the fault is
+# injected first, then the marker is written).
+SCENARIO_LEAD = timedelta(seconds=10)
 
 
 def parse_duration(text: str) -> timedelta:
@@ -67,6 +70,14 @@ def scenario_start(scenario: str) -> datetime | None:
     return None
 
 
+def diagnosis_window(since: timedelta, started_at: datetime | None, now: datetime) -> timedelta:
+    """In benchmark mode the window starts at the scenario, not ``since`` ago:
+    leftovers of the previous scenario must not be scored as this incident."""
+    if started_at is None or started_at > now:
+        return since
+    return min(since, now - started_at + SCENARIO_LEAD)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aiops", description="ERP incident diagnosis (recommendations only)")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -99,7 +110,10 @@ def main(argv: list[str] | None = None) -> int:
         serve(settings, args.listen)
         return 0
 
-    outcome = pipeline.run(settings, since=args.since, use_llm=not args.no_llm, notify=not args.no_notify)
+    started_at = scenario_start(args.scenario) if args.scenario else None
+    now = datetime.now(UTC)
+    since = diagnosis_window(args.since, started_at, now)
+    outcome = pipeline.run(settings, since=since, end=now, use_llm=not args.no_llm, notify=not args.no_notify)
     if args.show_context:
         print(outcome.context_text, file=sys.stderr)
     if args.json:
@@ -111,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {item.ref}: {outcome.context.rendered.get(item.ref, '')[:160]}")
         print(f"report: {outcome.report_path} ({outcome.duration_s:.1f} s)")
     if args.scenario:
-        row = record_benchmark(settings, args.scenario, outcome, scenario_start(args.scenario))
+        row = record_benchmark(settings, args.scenario, outcome, started_at)
         print(json.dumps(row, default=str))
     return 0
 

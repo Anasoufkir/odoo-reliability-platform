@@ -7,6 +7,7 @@ when the daily LLM budget is spent, or when the LLM call fails.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -158,15 +159,19 @@ def _metric_hints(ctx: IncidentContext) -> list[tuple[Category, str]]:
 
 
 def _line_weights(ctx: IncidentContext) -> dict[str, float]:
-    """Weight of each rendered line: its repeat count, doubled in the second half of the window,
-    so that a burst of fresh errors outweighs one stale line left by an earlier incident."""
-    middle = ctx.start + (ctx.end - ctx.start) / 2
+    """Weight of each rendered line: grows with its repeat count (logarithmically, so one
+    noisy burst cannot drown everything else) and halves for every ``half_life`` between
+    its latest occurrence and the end of the window. The analyzer explains what is
+    failing now: a line left by an earlier incident fades out instead of winning."""
+    window = (ctx.end - ctx.start).total_seconds()
+    half_life = max(60.0, window / 10)
     stamps = {line.ref: line.timestamp for line in ctx.logs if line.ref}
     weights: dict[str, float] = {}
     for ref in ctx.rendered:
-        count = ctx.repeats.get(ref, 1)
-        recent = ref in stamps and stamps[ref] >= middle
-        weights[ref] = count * (2.0 if recent else 1.0)
+        count = max(ctx.repeats.get(ref, 1), 1)
+        seen = ctx.last_seen.get(ref) or stamps.get(ref)
+        age = max((ctx.end - seen).total_seconds(), 0.0) if seen else window
+        weights[ref] = (1.0 + math.log2(count)) * 0.5 ** (age / half_life)
     return weights
 
 
