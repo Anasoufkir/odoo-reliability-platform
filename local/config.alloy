@@ -49,6 +49,22 @@ loki.process "local" {
     stage.labels {
       values = { pid = "", level = "" }
     }
+
+    // Same counter as the VPS: feeds the "Odoo errors / min" panel.
+    stage.match {
+      selector = "{level=~\"ERROR|CRITICAL\"}"
+
+      stage.metrics {
+        metric.counter {
+          name              = "odoo_log_errors_total"
+          description       = "Odoo ERROR and CRITICAL log lines"
+          prefix            = "erp_" // an empty prefix falls back to loki_process_custom_
+          match_all         = true
+          action            = "inc"
+          max_idle_duration = "24h"
+        }
+      }
+    }
   }
 
   // PostgreSQL: "<ts> <tz> [<pid>] <user>@<db> app=<application_name> <LEVEL>:"

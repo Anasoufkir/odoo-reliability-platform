@@ -35,18 +35,18 @@ loki.process "nginx" {
 
   stage.metrics {
     metric.counter {
-      name              = "erp_http_requests_total"
+      name              = "http_requests_total"
       description       = "ERP HTTP requests seen by Nginx"
-      prefix            = ""
+      prefix            = "erp_" // an empty prefix falls back to loki_process_custom_
       match_all         = true
       action            = "inc"
       max_idle_duration = "24h"
     }
 
     metric.histogram {
-      name              = "erp_http_request_duration_seconds"
+      name              = "http_request_duration_seconds"
       description       = "ERP request duration seen by Nginx"
-      prefix            = ""
+      prefix            = "erp_" // an empty prefix falls back to loki_process_custom_
       source            = "request_time"
       buckets           = [0.1, 0.25, 0.5, 1, 2, 5, 10]
       max_idle_duration = "24h"
@@ -175,9 +175,9 @@ loki.process "erp" {
 
     stage.metrics {
       metric.counter {
-        name              = "erp_odoo_log_errors_total"
+        name              = "odoo_log_errors_total"
         description       = "Odoo ERROR and CRITICAL log lines"
-        prefix            = ""
+        prefix            = "erp_" // an empty prefix falls back to loki_process_custom_
         match_all         = true
         action            = "inc"
         max_idle_duration = "24h"

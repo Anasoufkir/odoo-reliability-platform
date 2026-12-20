@@ -25,7 +25,11 @@ make local-chaos-stop-lock
 ```
 
 - ERP: http://127.0.0.1:8069 (database `erp`, user `admin`, password `admin`; change it at first login).
-- Grafana (anonymous): http://127.0.0.1:3000, Explore > Loki: `{service="postgresql"} |= "still waiting"`.
+- Grafana: http://127.0.0.1:3000, open as Admin without login (or sign in with
+  `admin` / `admin`). Dashboards > folder **Odoo Reliability**: the PostgreSQL
+  dashboard and the log panels of the ERP dashboard work locally; panels fed by
+  Nginx, node_exporter, blackbox or backups exist only on the VPS.
+  Explore > Loki: `{service="postgresql"} |= "still waiting"`.
 - Reports: `incidents/*.md`, measurements: `incidents/benchmark.csv`.
 
 The first `make local-up` builds the ERP image and initialises the database
@@ -39,9 +43,13 @@ The first `make local-up` builds the ERP image and initialises the database
 | `make local-chaos-connections` | 45 idle sessions against `max_connections=40` | `connection_saturation` |
 | `make local-chaos-module-error` | installs `chaos/addons/chaos_broken_module`, calls the broken route | `application_error` |
 
-Stop each one with `make local-chaos-stop-<name>`. Wait a minute between two
-scenarios, or use a short window (`SINCE=2m`), so that the lines of the
-previous incident do not weigh on the next diagnosis.
+Stop each one with `make local-chaos-stop-<name>`. With `SCENARIO=...`, the
+diagnosis window starts 10 s before the scenario marker, so the lines of the
+previous scenario are left out. Without it, the window is `SINCE` (10 min) and
+older lines weigh less than fresh ones.
+
+The `connections` scenario runs its 45 idle clients in a separate container
+(`chaos-connections`, profile `chaos`); stopping it removes that container.
 
 ## With the LLM
 
