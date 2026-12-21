@@ -26,6 +26,9 @@
         src: "{{ playbook_dir }}/../../chaos/"
         dest: "{{ chaos_dir }}/"
         delete: true
+        # Root-owned on the VPS, not the uid of the laptop that ran Ansible.
+        owner: false
+        group: false
 
     - name: Run the scenario
       ansible.builtin.command:

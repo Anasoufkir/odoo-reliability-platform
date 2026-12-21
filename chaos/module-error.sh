@@ -25,11 +25,13 @@ copy_addon() {
     docker exec -i -u odoo "${ERP_CONTAINER}" tar -xf - --no-same-owner -C /mnt/extra-addons
 }
 
-# Files left by an older version of this script (docker cp) belong to root:
-# root empties them, then odoo removes the directory from /mnt/extra-addons.
+# The module lives in the container layer (no bind mount), so the host
+# cannot remove it directly. Files left by an older version of this script
+# (docker cp) keep the uid of the synced sources and nobody inside the
+# capability-less container may delete them: only this cleanup exec gets
+# the capabilities back, for one rm, never the ERP process itself.
 remove_addon() {
-  docker exec -u root "${ERP_CONTAINER}" find "${ADDON_PATH}" -mindepth 1 -user root -delete 2>/dev/null || true
-  docker exec -u odoo "${ERP_CONTAINER}" rm -rf "${ADDON_PATH}"
+  docker exec --privileged -u root "${ERP_CONTAINER}" rm -rf "${ADDON_PATH}"
 }
 
 scenario_start() {
