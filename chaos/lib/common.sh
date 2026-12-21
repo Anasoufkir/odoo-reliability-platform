@@ -16,7 +16,8 @@ log() {
   local message
   message="$(date -u +%Y-%m-%dT%H:%M:%SZ) chaos[${SCENARIO}] $*"
   echo "${message}"
-  echo "${message}" >>"${CHAOS_LOG}"
+  # Never let a full disk turn a log line into a failed start or stop.
+  echo "${message}" >>"${CHAOS_LOG}" 2>/dev/null || true
 }
 
 die() {
