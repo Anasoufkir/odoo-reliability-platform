@@ -29,12 +29,19 @@
   register: erp_odoo_uid
   changed_when: false
 
+# The group differs from the uid (odoo is 100:101 in the official image).
+- name: Read the gid of the odoo user inside the image
+  ansible.builtin.command:
+    cmd: docker run --rm --entrypoint id {{ erp_image }}:{{ erp_image_tag }} -g odoo
+  register: erp_odoo_gid
+  changed_when: false
+
 - name: Create the filestore directory owned by the container user
   ansible.builtin.file:
     path: "{{ erp_base_dir }}/data"
     state: directory
     owner: "{{ erp_odoo_uid.stdout | trim }}"
-    group: "{{ erp_odoo_uid.stdout | trim }}"
+    group: "{{ erp_odoo_gid.stdout | trim }}"
     mode: "0750"
 
 - name: Render odoo.conf
@@ -42,7 +49,7 @@
     src: odoo.conf.j2
     dest: "{{ erp_base_dir }}/config/odoo.conf"
     owner: root
-    group: "{{ erp_odoo_uid.stdout | trim }}"
+    group: "{{ erp_odoo_gid.stdout | trim }}"
     mode: "0640"
   notify: Restart erp
 
