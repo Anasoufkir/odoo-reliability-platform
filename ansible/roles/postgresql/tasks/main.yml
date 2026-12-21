@@ -12,11 +12,54 @@
 
 - name: Install PostgreSQL
   ansible.builtin.apt:
+    # Contrib modules ship in postgresql-<version>. The postgresql-contrib
+    # metapackage would pull the newest major version and its own cluster.
     name:
       - "postgresql-{{ postgresql_version }}"
-      - "postgresql-contrib"
       - python3-psycopg2
     state: present
+
+- name: List the existing clusters
+  ansible.builtin.command: pg_lsclusters --no-header
+  register: postgresql_clusters
+  changed_when: false
+
+# Not every release creates the main cluster when the package is installed
+# (seen on Ubuntu 26.04 with PGDG).
+- name: Create the main cluster if it does not exist
+  ansible.builtin.command: >-
+    pg_createcluster {{ postgresql_version }} main
+    --port {{ erp_db_port }} --start
+  when: postgresql_clusters.stdout_lines | select('match', '^' ~ postgresql_version ~ '\\s+main\\s') | list | length == 0
+  changed_when: true
+
+- name: Read the port of the main cluster
+  ansible.builtin.command: pg_conftool -s {{ postgresql_version }} main show port
+  register: postgresql_main_port
+  changed_when: false
+
+- name: Check that the main cluster listens on the ERP port
+  ansible.builtin.assert:
+    that: postgresql_main_port.stdout | trim == erp_db_port | string
+    fail_msg: >-
+      PostgreSQL {{ postgresql_version }}/main listens on {{ postgresql_main_port.stdout | trim }},
+      not {{ erp_db_port }}: another cluster already uses the port (pg_lsclusters).
+    quiet: true
+
+- name: Create the conf.d directory
+  ansible.builtin.file:
+    path: "/etc/postgresql/{{ postgresql_version }}/main/conf.d"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0755"
+
+- name: Include conf.d from postgresql.conf
+  ansible.builtin.lineinfile:
+    path: "/etc/postgresql/{{ postgresql_version }}/main/postgresql.conf"
+    regexp: "^#?include_dir\\s*="
+    line: "include_dir = 'conf.d'"
+  notify: Restart postgresql
 
 - name: Configure PostgreSQL (logging tuned for PID correlation, AI-03)
   ansible.builtin.template:
@@ -29,7 +72,7 @@
 
 - name: Start PostgreSQL
   ansible.builtin.service:
-    name: postgresql
+    name: "postgresql@{{ postgresql_version }}-main"
     state: started
     enabled: true
 

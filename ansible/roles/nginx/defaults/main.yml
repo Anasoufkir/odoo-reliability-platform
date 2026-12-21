@@ -1,6 +1,11 @@
 shared_host: false
 # Local stub_status endpoint for nginx-prometheus-exporter.
 nginx_stub_status_port: 8080
+# On a shared host, listen on IPv6 only if the existing Nginx already does:
+# otherwise the ERP site would become the default for every IPv6 request.
+nginx_listen_ipv6: "{{ not (shared_host | bool) }}"
+# Loaded after the existing sites so it never becomes their implicit default.
+nginx_site_file: "{{ 'zz-erp.conf' if shared_host | bool else 'erp.conf' }}"
 nginx_webroot: /var/www/letsencrypt
 nginx_maintenance_flag: /opt/erp/state/maintenance
 nginx_tls_self_signed: false

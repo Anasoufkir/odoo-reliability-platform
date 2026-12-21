@@ -1,7 +1,9 @@
 # {{ ansible_managed }}
 server {
   listen 80;
+{% if nginx_listen_ipv6 | bool %}
   listen [::]:80;
+{% endif %}
   server_name {{ erp_fqdn }};
 
   location /.well-known/acme-challenge/ {

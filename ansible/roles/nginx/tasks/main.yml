@@ -42,7 +42,7 @@
 - name: Serve ACME challenge over HTTP before the certificate exists
   ansible.builtin.template:
     src: erp-bootstrap.conf.j2
-    dest: /etc/nginx/sites-enabled/erp.conf
+    dest: "/etc/nginx/sites-enabled/{{ nginx_site_file }}"
     mode: "0644"
   when: not nginx_cert.stat.exists and not nginx_tls_self_signed
 
@@ -78,7 +78,7 @@
 - name: Install the ERP site
   ansible.builtin.template:
     src: erp.conf.j2
-    dest: /etc/nginx/sites-enabled/erp.conf
+    dest: "/etc/nginx/sites-enabled/{{ nginx_site_file }}"
     mode: "0644"
   notify: Reload nginx
 
