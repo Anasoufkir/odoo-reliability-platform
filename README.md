@@ -68,7 +68,7 @@ Vos propres captures du 20/12/2026 : [docs/local-demo.md](docs/local-demo.md#cap
 
 ### Lancer la démo
 
-Prérequis : un VPS OVHcloud Ubuntu 24.04, un jeton API OVHcloud, un projet GitLab (state Terraform), Terraform, Ansible et `make`. Configuration : `.env` (depuis `.env.example`), `terraform/envs/demo-vps/terraform.tfvars` et le coffre Ansible (`ansible/inventories/vps/vault.example.yml`).
+Prérequis : un VPS OVHcloud Ubuntu 24.04, un jeton API OVHcloud, un projet GitLab (state Terraform), Terraform, Ansible et `make`. Configuration : `.env` (depuis `.env.example`), `terraform/envs/demo-vps/terraform.tfvars` et le coffre Ansible (`ansible/vault.example.yml`).
 
 ```bash
 make up
@@ -161,7 +161,7 @@ Taken during real runs of the [local demo](docs/local-demo.md) (Docker, `rules` 
 
 ### Run the demo
 
-Prerequisites: an OVHcloud VPS on Ubuntu 24.04, an OVHcloud API token, a GitLab project (Terraform state), Terraform, Ansible and `make`. Configure `.env` (from `.env.example`), `terraform/envs/demo-vps/terraform.tfvars` and the Ansible Vault (`ansible/inventories/vps/vault.example.yml`).
+Prerequisites: an OVHcloud VPS on Ubuntu 24.04, an OVHcloud API token, a GitLab project (Terraform state), Terraform, Ansible and `make`. Configure `.env` (from `.env.example`), `terraform/envs/demo-vps/terraform.tfvars` and the Ansible Vault (`ansible/vault.example.yml`).
 
 ```bash
 make up

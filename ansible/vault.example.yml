@@ -1,4 +1,5 @@
-# Copy to group_vars/all/vault.yml, fill in, then: ansible-vault encrypt vault.yml
+# Copy to inventories/<env>/group_vars/all/vault.yml, fill in, then: ansible-vault encrypt vault.yml
+# Kept outside inventories/: Ansible would parse it as an inventory file.
 # Never commit vault.yml unencrypted (gitleaks blocks it in CI).
 vault_letsencrypt_email: admin@example.com
 vault_deploy_ssh_public_key: "ssh-ed25519 AAAA... deploy@laptop"

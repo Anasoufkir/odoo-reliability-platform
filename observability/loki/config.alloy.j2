@@ -132,7 +132,9 @@ discovery.docker "erp" {
 
   filter {
     name   = "name"
-    values = ["erp"]
+    // Exact name: the filter is a regular expression and "erp" alone would
+    // also match other containers on a shared host.
+    values = ["^/erp$"]
   }
 }
 

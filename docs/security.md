@@ -11,7 +11,7 @@
 ## Secrets
 
 - Never in Git: `.env`, `*.tfvars`, `vault.yml` in clear, keys (`.gitignore`), gitleaks in CI.
-- Ansible Vault: `ansible/inventories/<env>/group_vars/all/vault.yml` (copy of `vault.example.yml`, then `ansible-vault encrypt`).
+- Ansible Vault: `ansible/inventories/<env>/group_vars/all/vault.yml` (copy of `ansible/vault.example.yml`, then `ansible-vault encrypt`).
 - Kubernetes: Sealed Secrets (`scripts/seal-secrets.sh`), only `*.sealed.yaml` committed.
 - Backups: encrypted with age before leaving the server; the private key stays offline.
 - LLM key: environment variable on the server (`/etc/aiops/aiops.env`, mode 0640), monthly budget enforced by the AIOps module.
