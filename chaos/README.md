@@ -13,6 +13,20 @@ by a transient systemd timer, so a forgotten scenario cannot run all night.
 | `module-error` | installs `addons/chaos_broken_module` (computed field raising `KeyError`) and calls it | `ErpErrorLogsSpike`, `ErpErrorBudgetFastBurn` | `application_error` |
 | `cert-expired` | Nginx serves a self-signed certificate that expired yesterday | `TlsCertificateInvalid`, `ErpDown` | `tls_certificate` |
 
+Earliest time an alert can fire after `start`, from its `for` clause and its
+rate window (the scenarios keep sending requests until `stop`, so the symptom
+lasts):
+
+| Alert | Earliest | Why |
+|---|---|---|
+| `ErpErrorBudgetFastBurn` | about 3 min | 5 min and 1 h windows, then `for: 2m` |
+| `PostgresConnectionsSaturated` | about 3 min | `for: 2m` after the first scrape above 85 % |
+| `ErpErrorLogsSpike` | about 6 min | rate above 0.1/s after about 30 s, then `for: 5m` |
+| `ErpLatencyP95High` | about 11 min | p95 over 5 min, then `for: 10m` |
+
+Read the alerts before `stop`: `ErpLatencyP95High` needs the lock scenario to
+run 12 minutes (the auto-stop is at 15).
+
 The "expected" columns are what the scenario is designed to trigger. They must
 be confirmed on a real run: fill the results table below with what you
 actually observe.

@@ -10,8 +10,8 @@ SCENARIO="lock"
 source "$(dirname "$0")/lib/common.sh"
 
 LOCK_TABLE="${LOCK_TABLE:-res_users}"
-LOCK_SECONDS="${LOCK_SECONDS:-600}"
-LOAD_REQUESTS="${LOAD_REQUESTS:-20}"
+# Held until stop or auto-stop: ErpLatencyP95High needs p95 > 2 s for 10 min.
+LOCK_SECONDS="${LOCK_SECONDS:-900}"
 PID_FILE="${CHAOS_STATE_DIR}/lock.pid"
 
 scenario_start() {
@@ -23,11 +23,7 @@ scenario_start() {
   echo $! >"${PID_FILE}"
   sleep 2
   log "lock held on ${LOCK_TABLE} for at most ${LOCK_SECONDS} s (psql pid $(cat "${PID_FILE}"))"
-  for _ in $(seq 1 "${LOAD_REQUESTS}"); do
-    curl -s -o /dev/null --max-time 30 "$(erp_url)/web/login" &
-    sleep 0.5
-  done
-  log "${LOAD_REQUESTS} login page requests sent to create waiting Odoo workers"
+  start_load /web/login 2 30
 }
 
 scenario_stop() {

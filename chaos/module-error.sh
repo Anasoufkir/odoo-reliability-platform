@@ -11,7 +11,6 @@ source "$(dirname "$0")/lib/common.sh"
 MODULE="chaos_broken_module"
 ODOO_CONF="/etc/odoo/odoo.conf"
 ADDON_PATH="/mnt/extra-addons/${MODULE}"
-LOAD_REQUESTS="${LOAD_REQUESTS:-30}"
 
 odoo_shell() {
   docker exec -i "${ERP_CONTAINER}" odoo shell -c "${ODOO_CONF}" -d "${ERP_DB}" --no-http --log-level=warn
@@ -45,11 +44,7 @@ scenario_start() {
     sleep 2
   done
   log "${MODULE} installed, Odoo restarted"
-  for _ in $(seq 1 "${LOAD_REQUESTS}"); do
-    curl -s -o /dev/null --max-time 10 "$(erp_url)/chaos/partner-score" || true
-    sleep 1
-  done
-  log "${LOAD_REQUESTS} requests sent to /chaos/partner-score"
+  start_load /chaos/partner-score 1 10
 }
 
 scenario_stop() {

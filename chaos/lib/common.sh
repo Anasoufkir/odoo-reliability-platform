@@ -69,6 +69,28 @@ erp_url() {
   echo "https://${ERP_FQDN:?ERP_FQDN is required (exported by chaos.yml)}"
 }
 
+# Background traffic for the whole scenario. Alerts with a "for" clause
+# (ErpErrorLogsSpike 5m, ErpLatencyP95High 10m) need a symptom that lasts,
+# not a burst of a few seconds. setsid puts the loop in its own process
+# group, which outlives the Ansible task and is killed as a whole on stop.
+start_load() {
+  local path="$1" interval="$2" max_time="$3"
+  install -d -m 0755 "${CHAOS_STATE_DIR}"
+  # shellcheck disable=SC2016 # expanded by the inner shell
+  setsid bash -c 'while :; do curl -s -o /dev/null --max-time "$3" "$1" & sleep "$2"; done' _ \
+    "$(erp_url)${path}" "${interval}" "${max_time}" >/dev/null 2>&1 &
+  echo $! >"${CHAOS_STATE_DIR}/${SCENARIO}.load.pid"
+  log "background load: GET ${path} every ${interval} s until stop"
+}
+
+stop_load() {
+  local pid_file="${CHAOS_STATE_DIR}/${SCENARIO}.load.pid"
+  if [[ -f "${pid_file}" ]]; then
+    kill -- "-$(cat "${pid_file}")" 2>/dev/null || true
+    rm -f "${pid_file}"
+  fi
+}
+
 dispatch() {
   require_root
   case "${1:-}" in
@@ -81,6 +103,7 @@ dispatch() {
       mark_started
       ;;
     stop)
+      stop_load
       scenario_stop
       mark_stopped
       ;;
