@@ -1,6 +1,7 @@
 # {{ ansible_managed }}
 listen_addresses = 'localhost'
 max_connections = {{ postgresql_max_connections }}
+reserved_connections = {{ postgresql_reserved_connections }}
 shared_buffers = {{ postgresql_shared_buffers }}
 effective_cache_size = {{ postgresql_effective_cache_size }}
 work_mem = {{ postgresql_work_mem }}

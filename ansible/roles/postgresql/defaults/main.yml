@@ -1,5 +1,9 @@
 postgresql_version: 16
 postgresql_max_connections: 100
+# PostgreSQL 16+: slots kept for pg_use_reserved_connections members, so the
+# exporter and the AIOps module still connect when ordinary roles have used
+# every slot (that is exactly when PostgresConnectionsSaturated must fire).
+postgresql_reserved_connections: 3
 postgresql_shared_buffers: 1GB
 postgresql_effective_cache_size: 3GB
 postgresql_work_mem: 16MB
@@ -8,6 +12,6 @@ erp_db_name: erp
 erp_db_user: odoo
 postgresql_monitoring_roles:
   - name: postgres_exporter
-    grant: pg_monitor
+    grant: [pg_monitor, pg_use_reserved_connections]
   - name: aiops
-    grant: pg_read_all_stats
+    grant: [pg_read_all_stats, pg_use_reserved_connections]

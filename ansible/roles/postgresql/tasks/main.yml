@@ -116,7 +116,7 @@
 
 - name: Grant monitoring privileges
   community.postgresql.postgresql_membership:
-    groups: ["{{ item.grant }}"]
+    groups: "{{ item.grant }}"
     target_roles: ["{{ item.name }}"]
     state: present
   loop: "{{ postgresql_monitoring_roles }}"
