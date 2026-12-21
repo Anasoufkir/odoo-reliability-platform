@@ -1,0 +1,53 @@
+# OB-07: check the notification path without waiting for a real incident.
+# Sends a synthetic "ticket" alert straight to Alertmanager (team receiver:
+# Slack and e-mail, not the AIOps webhook), then prints what Prometheus and
+# Alertmanager report about delivery.
+- name: Send a test alert through Alertmanager
+  hosts: erp
+  become: false
+  gather_facts: false
+  vars:
+    alert_test_minutes: 5
+    # Sent counters for every integration, failed counters only when non-zero.
+    alert_test_sent: '^alertmanager_notifications_total\{integration="(?:slack|email|webhook)".*$'
+    alert_test_failed: '^alertmanager_notifications_failed_total\{integration="(?:slack|email|webhook)".* [1-9][0-9.e+]*$'
+  tasks:
+    - name: Post the test alert
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9093/api/v2/alerts
+        method: POST
+        body_format: json
+        body:
+          - labels:
+              alertname: AlertmanagerTest
+              severity: ticket
+              service: monitoring
+              env: "{{ env_name | default('demo') }}"
+            annotations:
+              summary: "Test alert sent by make alert-test"
+              runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/README.md
+            endsAt: "{{ '%Y-%m-%dT%H:%M:%SZ' | strftime((now(utc=true).timestamp() | int) + alert_test_minutes * 60, utc=true) }}"
+        status_code: [200]
+      changed_when: true
+
+    - name: Wait for group_wait (30 s) and the first delivery attempt
+      ansible.builtin.pause:
+        seconds: 45
+
+    - name: Read the delivery counters
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9093/metrics"
+        return_content: true
+      register: alert_test_metrics
+
+    - name: Read the Alertmanager instances seen by Prometheus
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ prometheus_port | default(9090) }}/api/v1/alertmanagers"
+        return_content: true
+      register: alert_test_targets
+
+    - name: Show the result
+      ansible.builtin.debug:
+        msg:
+          - "Prometheus sends alerts to: {{ alert_test_targets.json.data.activeAlertmanagers | map(attribute='url') | list }}"
+          - "{{ alert_test_metrics.content | regex_findall(alert_test_sent ~ '|' ~ alert_test_failed, multiline=True) }}"

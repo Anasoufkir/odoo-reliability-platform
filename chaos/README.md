@@ -23,6 +23,11 @@ lasts):
 | `PostgresConnectionsSaturated` | about 3 min | `for: 2m` after the first scrape above 85 % |
 | `ErpErrorLogsSpike` | about 6 min | rate above 0.1/s after about 30 s, then `for: 5m` |
 | `ErpLatencyP95High` | about 11 min | p95 over 5 min, then `for: 10m` |
+| `TlsCertificateInvalid`, `ErpDown` | about 2.5 min | first failed probe (15 s scrape), then `for: 2m` |
+
+These are firing times in Prometheus. The Slack or e-mail notification comes
+`group_wait` (30 s) later, so keep a scenario running at least 4 minutes to
+see it; `make alert-test` checks the notification path on its own.
 
 Read the alerts before `stop`: `ErpLatencyP95High` needs the lock scenario to
 run 12 minutes (the auto-stop is at 15).

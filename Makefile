@@ -172,7 +172,7 @@ tf-output: ## Show Terraform outputs
 
 ##@ Platform (VPS)
 
-.PHONY: up preflight ansible-site release rollback backup restore grafana-plan grafana-apply aiops-diagnose seal-secrets exposure-report
+.PHONY: up preflight ansible-site release rollback backup restore grafana-plan grafana-apply alert-test aiops-diagnose seal-secrets exposure-report
 up: tf-plan tf-apply ansible-site ## Provision and configure the full environment (TF-01 + AN-02)
 
 preflight: ## Read-only check before the first deployment on a VPS that already runs other services
@@ -200,6 +200,9 @@ grafana-plan: ## Plan Grafana datasources, dashboards and rules (TF-03)
 
 grafana-apply: ## Apply the saved Grafana plan (run make grafana-plan first)
 	$(MAKE) tf-apply ENV=demo-vps-grafana
+
+alert-test: ## Send a test alert through Alertmanager and show the delivery counters (OB-07)
+	$(PLAYBOOK) playbooks/alert-test.yml
 
 aiops-diagnose: ## Ask the AIOps module for a diagnosis of the last 15 minutes (AI-01)
 	cd $(ANSIBLE_DIR) && ansible -i $(INVENTORY) erp -b -m ansible.builtin.command -a "/usr/local/bin/aiops diagnose --since 15m --no-notify"
