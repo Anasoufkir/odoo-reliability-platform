@@ -25,8 +25,11 @@ scenario_start() {
   count=$((max - reserved + 5))
   : >"${PIDS_FILE}"
   for _ in $(seq 1 "${count}"); do
-    sleep "${HOLD_SECONDS}" | PGPASSWORD="${password}" PGAPPNAME=chaos-connections \
-      psql -X -q -h 127.0.0.1 -U "${CHAOS_ROLE}" -d "${ERP_DB}" >/dev/null 2>&1 &
+    # setsid: the sessions must outlive the Ansible task that started them.
+    # shellcheck disable=SC2016 # expanded by the inner shell
+    PGPASSWORD="${password}" PGAPPNAME=chaos-connections setsid bash -c \
+      'sleep "$1" | psql -X -q -h 127.0.0.1 -U "$2" -d "$3"' _ \
+      "${HOLD_SECONDS}" "${CHAOS_ROLE}" "${ERP_DB}" >/dev/null 2>&1 &
     echo $! >>"${PIDS_FILE}"
     sleep 0.05
   done

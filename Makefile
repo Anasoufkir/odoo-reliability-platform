@@ -217,13 +217,13 @@ chaos-list: ## List the chaos scenarios
 	@printf '%s\n' $(SCENARIOS)
 
 chaos-stop-%: ## Stop a scenario (make chaos-stop-lock)
-	$(PLAYBOOK) playbooks/chaos.yml -e scenario=$* -e action=stop
+	$(PLAYBOOK) playbooks/chaos.yml -e scenario=$* -e chaos_action=stop
 
 chaos-status-%: ## Show a scenario state (make chaos-status-lock)
-	$(PLAYBOOK) playbooks/chaos.yml -e scenario=$* -e action=status
+	$(PLAYBOOK) playbooks/chaos.yml -e scenario=$* -e chaos_action=status
 
 chaos-%: ## Start a scenario (make chaos-lock)
-	$(PLAYBOOK) playbooks/chaos.yml -e scenario=$* -e action=start
+	$(PLAYBOOK) playbooks/chaos.yml -e scenario=$* -e chaos_action=start
 
 ##@ Local demo (Docker on your laptop, no VPS): lock connections module-error
 

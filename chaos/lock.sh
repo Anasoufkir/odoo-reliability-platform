@@ -16,7 +16,8 @@ PID_FILE="${CHAOS_STATE_DIR}/lock.pid"
 
 scenario_start() {
   install -d -m 0755 "${CHAOS_STATE_DIR}"
-  runuser -u postgres -- env PGAPPNAME=chaos-lock psql -X -q -d "${ERP_DB}" -c \
+  # setsid: the session must outlive the Ansible task that started it.
+  setsid runuser -u postgres -- env PGAPPNAME=chaos-lock psql -X -q -d "${ERP_DB}" -c \
     "BEGIN; LOCK TABLE ${LOCK_TABLE} IN ACCESS EXCLUSIVE MODE; SELECT pg_sleep(${LOCK_SECONDS}); COMMIT;" \
     >/dev/null 2>&1 &
   echo $! >"${PID_FILE}"

@@ -1,5 +1,5 @@
 # AI-07: reproducible incident scenarios.
-# ansible-playbook playbooks/chaos.yml -e scenario=lock -e action=start|stop
+# ansible-playbook playbooks/chaos.yml -e scenario=lock -e chaos_action=start|stop|status
 - name: Run a chaos scenario
   hosts: erp
   become: true
@@ -11,7 +11,15 @@
       ansible.builtin.assert:
         that:
           - scenario in chaos_scenarios
-          - action | default('start') in ['start', 'stop', 'status']
+          - chaos_action | default('start') in ['start', 'stop', 'status']
+
+    - name: Create the chaos directory
+      ansible.builtin.file:
+        path: "{{ chaos_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
 
     - name: Install chaos scripts
       ansible.posix.synchronize:
@@ -21,14 +29,15 @@
 
     - name: Run the scenario
       ansible.builtin.command:
-        cmd: "{{ chaos_dir }}/{{ scenario }}.sh {{ action | default('start') }}"
+        cmd: "{{ chaos_dir }}/{{ scenario }}.sh {{ chaos_action | default('start') }}"
       environment:
         ERP_FQDN: "{{ erp_fqdn }}"
         ERP_DB: "{{ erp_db_name }}"
+        PGPORT: "{{ erp_db_port }}"
         ERP_CONTAINER: "{{ erp_container_name }}"
         CHAOS_MAX_DURATION: "{{ chaos_max_duration | default('15min') }}"
       register: chaos_run
-      changed_when: action | default('start') != 'status'
+      changed_when: chaos_action | default('start') != 'status'
 
     - name: Show the scenario output
       ansible.builtin.debug:

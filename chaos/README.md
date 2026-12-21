@@ -29,7 +29,7 @@ or directly with Ansible:
 
 ```bash
 cd ansible
-ansible-playbook playbooks/chaos.yml -e scenario=lock -e action=start
+ansible-playbook playbooks/chaos.yml -e scenario=lock -e chaos_action=start
 ```
 
 Benchmark the AIOps diagnosis while the scenario runs (the time to diagnosis
