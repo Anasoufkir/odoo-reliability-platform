@@ -19,3 +19,7 @@ timezone: Etc/UTC
 # roles then leave the host-wide settings alone (SSH, UFW, fail2ban, sysctls,
 # automatic updates, timezone, Docker daemon, Nginx default site).
 shared_host: false
+
+# Prometheus listens on 127.0.0.1:<prometheus_port>; change it when another
+# Prometheus already uses 9090 on the host.
+prometheus_port: 9090

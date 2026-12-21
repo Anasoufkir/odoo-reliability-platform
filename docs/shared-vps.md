@@ -42,12 +42,19 @@ host before anything is installed.
    - a port the platform needs that is already taken;
    - a proxy other than Nginx on 80/443 (Caddy, Traefik, Apache, a container);
    - other services running while `shared_host` is still `false`.
-5. Only when preflight passes: `make tf-plan` (check that no firewall rule is
+5. Ubuntu releases newer than 24.04: preflight also checks that
+   apt.postgresql.org has a suite for the release, since the `postgresql`
+   role installs PostgreSQL 16 from it.
+6. Only when preflight passes: `make tf-plan` (check that no firewall rule is
    planned), `make tf-apply`, then `make ansible-site`.
 
 ## Port conflicts
 
-The usual one is PostgreSQL already on 5432. Do not run `site.yml` in that
+Prometheus: if another Prometheus already uses 9090, set `prometheus_port`
+(for example `9091`) in the inventory and `TF_VAR_prometheus_url` to the same
+port for `make grafana-apply`.
+
+PostgreSQL: the usual conflict is PostgreSQL already on 5432. Do not run `site.yml` in that
 case: the `postgresql` role would rewrite its settings and restart it. The
 options (a dedicated cluster on another port, or a database in the existing
 cluster) depend on what is installed, so decide from the inventory.

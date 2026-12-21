@@ -79,7 +79,7 @@ server {
     proxy_pass http://erp_gevent;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Connection $erp_connection_upgrade;
   }
 
   # Health endpoint stays reachable during maintenance for the smoke test.
@@ -105,7 +105,7 @@ server {
     proxy_pass http://127.0.0.1:{{ grafana_port }};
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
-    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Connection $erp_connection_upgrade;
     proxy_set_header Host $host;
   }
 }

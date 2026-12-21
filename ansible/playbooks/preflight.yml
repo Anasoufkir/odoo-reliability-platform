@@ -14,7 +14,7 @@
       - { port: "{{ nginx_stub_status_port | default(8080) }}", what: Nginx stub_status }
       - { port: "3000", what: Grafana }
       - { port: "3100", what: Loki }
-      - { port: "9090", what: Prometheus }
+      - { port: "{{ prometheus_port | default(9090) }}", what: Prometheus }
       - { port: "9093", what: Alertmanager }
       - { port: "9095", what: AIOps webhook }
       - { port: "9100", what: node_exporter }
@@ -51,6 +51,14 @@
       changed_when: false
       failed_when: false
 
+    - name: Check that the PostgreSQL apt repository supports this release
+      ansible.builtin.uri:
+        url: "https://apt.postgresql.org/pub/repos/apt/dists/{{ ansible_distribution_release }}-pgdg/Release"
+        method: HEAD
+        status_code: [200, 404]
+      register: preflight_pgdg
+      when: erp_db_local | default(true) | bool
+
     - name: Build the report
       ansible.builtin.set_fact:
         preflight_busy: >-
@@ -77,6 +85,7 @@
           - "Who listens on 80/443: {{ preflight_web or 'nobody' }}"
           - "Already installed: {{ preflight_found or 'nothing relevant' }}"
           - "UFW: {{ preflight_ufw.stdout_lines[0] | default('not installed') }}"
+          - "PostgreSQL apt repository for {{ ansible_distribution_release }}: {{ 'available' if preflight_pgdg.status | default(0) == 200 else 'MISSING' }}"
           - "{{ erp_fqdn }} resolves to: {{ preflight_dns_ips or 'nothing yet' }} (host: {{ ansible_default_ipv4.address | default('?') }})"
 
     - name: Stop if the host is shared but shared_host is false
@@ -85,6 +94,14 @@
         fail_msg: >-
           Other services run here. Set shared_host: true in the inventory
           (docs/shared-vps.md) before running site.yml.
+        quiet: true
+
+    - name: Stop if PostgreSQL 16 cannot be installed from apt.postgresql.org
+      ansible.builtin.assert:
+        that: not (erp_db_local | default(true) | bool) or preflight_pgdg.status | default(0) == 200
+        fail_msg: >-
+          apt.postgresql.org has no {{ ansible_distribution_release }}-pgdg suite yet:
+          the postgresql role cannot install PostgreSQL 16 on this Ubuntu release.
         quiet: true
 
     - name: Stop on port conflicts

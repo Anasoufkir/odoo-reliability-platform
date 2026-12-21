@@ -13,7 +13,8 @@ log_format erp_json escape=json
 
 limit_req_zone $binary_remote_addr zone=erp_login:10m rate={{ nginx_login_rate }};
 
-map $http_upgrade $connection_upgrade {
+# Own variable name: an existing site may already define $connection_upgrade.
+map $http_upgrade $erp_connection_upgrade {
   default upgrade;
   ''      close;
 }
