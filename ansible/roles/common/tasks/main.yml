@@ -1,7 +1,13 @@
+# Refreshing the package index changes no configuration, so it is not
+# reported as a change. cache_valid_time alone does not help here: without
+# update-notifier-common there is no update-success stamp, Ansible falls back
+# to the mtime of /var/lib/apt/lists, which apt does not touch when the
+# lists are unchanged, and the cache always looks older than an hour.
 - name: Update apt cache
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
+  changed_when: false
 
 - name: Install base packages
   ansible.builtin.apt:

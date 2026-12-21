@@ -127,6 +127,8 @@ jobs:
       GHCR_IMAGE: ghcr.io/anasoufkir/odoo-reliability-platform/erp
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: build
         run: docker build --build-arg VCS_REF="$GITHUB_SHA" -t erp:ci docker/erp
       - name: trivy image
@@ -135,11 +137,19 @@ jobs:
             image --exit-code 1 --severity CRITICAL --ignore-unfixed --ignorefile docker/erp/.trivyignore erp:ci
       # Image used by the VPS (ansible/inventories/vps/group_vars/all/main.yml):
       # pushed only from main, after the scan, with the GitHub token.
+      # The build arg VCS_REF changes the digest on every commit: pushing
+      # "18.0" each time would make every Ansible run pull and recreate the
+      # ERP container. Push only when the image sources changed.
       - name: push to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEFORE: ${{ github.event.before }}
         run: |
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git diff --quiet "$BEFORE" "$GITHUB_SHA" -- docker/erp; then
+            echo "docker/erp unchanged since $BEFORE: nothing to push"
+            exit 0
+          fi
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           for tag in "18.0-$GITHUB_RUN_NUMBER" "18.0"; do
             docker tag erp:ci "$GHCR_IMAGE:$tag"

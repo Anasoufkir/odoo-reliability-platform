@@ -27,6 +27,16 @@
       - "--exclude=.venv"
       - "--exclude=__pycache__"
       - "--exclude=.pytest_cache"
+      - "--exclude=.mypy_cache"
+      - "--exclude=.ruff_cache"
+      - "--exclude=coverage.xml"
+      # Written into the source tree by pip install (in-tree build). Excluded
+      # files are also kept by --delete, so the next run sees no change and
+      # does not reinstall and restart the service.
+      - "--exclude=build/"
+      - "--exclude=*.egg-info"
+      # pip adding those entries changes the directory mtime: not a change.
+      - "--omit-dir-times"
   notify:
     - Install aiops package
     - Restart aiops
