@@ -23,7 +23,7 @@ groups:
           runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/erp-error-logs.md
 
       - alert: TlsCertificateExpiringSoon
-        expr: probe_ssl_earliest_cert_expiry{job="blackbox-http"} - time() < 14 * 86400
+        expr: probe_ssl_earliest_cert_expiry{job="blackbox-tls"} - time() < 14 * 86400
         for: 1h
         labels:
           severity: ticket
@@ -33,7 +33,9 @@ groups:
           runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/tls-certificate.md
 
       - alert: TlsCertificateInvalid
-        expr: probe_success{job="blackbox-http"} == 0 and on(instance) probe_http_ssl{job="blackbox-http"} == 0
+        # Handshake probe only: a saturated Odoo makes the HTTP probe time out
+        # (ErpDown) but must not look like a certificate problem.
+        expr: probe_success{job="blackbox-tls"} == 0 and on(instance) probe_success{job="blackbox-tcp"} == 1
         for: 2m
         labels:
           severity: page

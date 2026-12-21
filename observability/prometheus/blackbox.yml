@@ -9,3 +9,21 @@ modules:
       preferred_ip_protocol: ip4
       tls_config:
         insecure_skip_verify: false
+
+  # TLS handshake only (certificate chain, expiry, host name). A slow or
+  # saturated Odoo cannot make it fail, unlike the HTTP probe.
+  tls_connect:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      preferred_ip_protocol: ip4
+      tls: true
+      tls_config:
+        insecure_skip_verify: false
+
+  # Plain TCP: tells "certificate problem" apart from "nothing listens on 443".
+  tcp_connect:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      preferred_ip_protocol: ip4

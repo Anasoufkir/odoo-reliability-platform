@@ -232,7 +232,7 @@ def erp() -> dict:
             target('probe_duration_seconds{job="blackbox-http"}', "duration (s)", ref="B"),
         ], "short"),
         timeseries(lay, "TLS certificate expiry", [
-            target('(probe_ssl_earliest_cert_expiry{job="blackbox-http"} - time()) / 86400', "days left"),
+            target('(probe_ssl_earliest_cert_expiry{job="blackbox-tls"} - time()) / 86400', "days left"),
         ], "d"),
         logs(lay, "Odoo errors (with worker PID)", '{service="erp", level=~"ERROR|CRITICAL|WARNING"}'),
     ]

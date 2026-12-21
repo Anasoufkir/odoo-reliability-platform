@@ -10,7 +10,7 @@ from aiops.models import Alert, MetricSample
 
 QUERIES: dict[str, str] = {
     "probe_success": 'min(probe_success{job="blackbox-http"})',
-    "tls_days_left": 'min((probe_ssl_earliest_cert_expiry{job="blackbox-http"} - time()) / 86400)',
+    "tls_days_left": 'min((probe_ssl_earliest_cert_expiry{job="blackbox-tls"} - time()) / 86400)',
     "http_5xx_ratio_5m": "erp:sli_error_ratio:rate5m",
     "burn_rate_1h": "erp:burn_rate:1h",
     "latency_p95_s": "erp:http_request_duration_seconds:p95_5m",

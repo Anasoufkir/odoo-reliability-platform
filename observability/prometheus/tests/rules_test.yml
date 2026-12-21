@@ -50,3 +50,51 @@ tests:
             exp_annotations:
               summary: "No successful daily backup for 1d 4h 0m 0s"
               runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/backup-failed.md
+
+  - name: TLS alert fires on a failed handshake while port 443 answers
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-tls",instance="erp.example.com:443"}'
+        values: "0x10"
+      - series: 'probe_success{job="blackbox-tcp",instance="erp.example.com:443"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TlsCertificateInvalid
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              service: nginx
+              job: blackbox-tls
+              instance: erp.example.com:443
+            exp_annotations:
+              summary: "TLS handshake fails for erp.example.com:443 (expired or invalid certificate)"
+              runbook_url: https://github.com/Anasoufkir/odoo-reliability-platform/blob/main/docs/runbooks/tls-certificate.md
+
+  - name: no TLS alert when only the HTTP probe times out (saturated Odoo)
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-http",instance="https://erp.example.com/web/health"}'
+        values: "0x10"
+      - series: 'probe_http_ssl{job="blackbox-http",instance="https://erp.example.com/web/health"}'
+        values: "0x10"
+      - series: 'probe_success{job="blackbox-tls",instance="erp.example.com:443"}'
+        values: "1x10"
+      - series: 'probe_success{job="blackbox-tcp",instance="erp.example.com:443"}'
+        values: "1x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TlsCertificateInvalid
+        exp_alerts: []
+
+  - name: no TLS alert when nothing listens on 443
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-tls",instance="erp.example.com:443"}'
+        values: "0x10"
+      - series: 'probe_success{job="blackbox-tcp",instance="erp.example.com:443"}'
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: TlsCertificateInvalid
+        exp_alerts: []
