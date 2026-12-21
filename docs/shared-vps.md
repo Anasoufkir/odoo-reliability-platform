@@ -48,11 +48,49 @@ host before anything is installed.
 6. Only when preflight passes: `make tf-plan` (check that no firewall rule is
    planned), `make tf-apply`, then `make ansible-site`.
 
+## Terraform without a GitLab project
+
+The default state backend is GitLab (TF-05). Until the GitLab project exists,
+add `TF_BACKEND=local`: the state is written to `terraform.tfstate` in the
+env folder (git-ignored). Keep a copy of it outside the repository; it is the
+only record of what Terraform manages. To move it to GitLab later, delete
+`backend_override.tf` in the env folder and run `terraform init -migrate-state`
+with the `TF_HTTP_*` variables of the Makefile exported.
+
+Grafana (TF-03), first:
+
+1. In Grafana: Administration > Users and access > Service accounts > Add
+   service account, role Admin, then Add service account token. Put the
+   token in `.env` as `GRAFANA_AUTH`, with
+   `GRAFANA_URL=https://erp.<domain>/grafana` and
+   `TF_VAR_prometheus_url=http://127.0.0.1:<prometheus_port>`.
+2. `make grafana-plan TF_BACKEND=local`: 10 resources to add (3 data sources,
+   2 folders, 4 dashboards, 1 alert rule group).
+3. `make grafana-apply TF_BACKEND=local`, then `make grafana-plan
+   TF_BACKEND=local` again: it must say "No changes".
+
+Do not enable `monitoring_grafana_file_provisioning` as well: provisioned
+data sources are read-only for the Grafana API, so the apply would fail.
+
+Then the VPS and the DNS record (TF-01), only with `manage_firewall = false`:
+
+1. OVHcloud API token (https://www.ovh.com/auth/api/createToken) with
+   `GET /vps/*` and `GET`, `PUT`, `POST`, `DELETE` on `/domain/zone/<domain>/*`.
+2. A record created by hand: find its id with
+   `GET /domain/zone/<domain>/record?fieldType=A&subDomain=erp` in the
+   OVHcloud API console, then `make tf-import-dns TF_BACKEND=local
+   RECORD_ID=<id>`. Without the import, the apply would fail on a duplicate
+   record.
+3. `make tf-plan TF_BACKEND=local`: 0 to add and 0 to destroy. An in-place
+   change of `ttl` only is expected if the TTL set by hand differs from
+   `dns_ttl`. Anything on `ovh_ip_firewall*` means `manage_firewall` is still
+   `true`: stop there.
+
 ## Port conflicts
 
 Prometheus: if another Prometheus already uses 9090, set `prometheus_port`
 (for example `9091`) in the inventory and `TF_VAR_prometheus_url` to the same
-port for `make grafana-apply`.
+port for `make grafana-plan`.
 
 PostgreSQL: the usual conflict is PostgreSQL already on 5432. Do not run `site.yml` in that
 case: the `postgresql` role would rewrite its settings and restart it. The

@@ -16,9 +16,12 @@ INVENTORY      ?= inventories/vps
 PLAYBOOK        = cd $(ANSIBLE_DIR) && ansible-playbook -i $(INVENTORY)
 GITLAB_URL     ?= https://gitlab.com
 TF_STATE_NAME  ?= $(ENV)
+# http = GitLab-managed state (TF-05); local = state file in the env folder,
+# for a first run without a GitLab project (git-ignored, keep a copy).
+TF_BACKEND     ?= http
+DNS_ZONE       ?= anasoufkir.com
 AWS_DIR        := terraform/envs/demo-aws
 AWS_SHARED_DIR := terraform/envs/aws-shared
-GRAFANA_DIR    := terraform/envs/demo-vps-grafana
 PYTHON         ?= python3
 IMAGE          ?= registry.gitlab.com/anasoufkir/odoo-reliability-platform/erp
 VERSION        ?=
@@ -121,13 +124,34 @@ scan: ## Trivy scan of the ERP image (VERSION=18.0-2)
 
 ##@ Terraform (ENV=demo-vps by default)
 
-.PHONY: check-env tf-init tf-plan tf-apply tf-output
+.PHONY: check-env tf-backend tf-init tf-plan tf-apply tf-import-dns tf-output
 check-env:
-	@test -n "$(GITLAB_PROJECT_ID)" || { echo "GITLAB_PROJECT_ID is not set (.env)"; exit 1; }
-	@test -n "$(GITLAB_TOKEN)" || { echo "GITLAB_TOKEN is not set (.env)"; exit 1; }
-	@test -n "$(OVH_APPLICATION_KEY)" || { echo "OVH_APPLICATION_KEY is not set (.env)"; exit 1; }
+	@case "$(TF_BACKEND)" in http|local) ;; *) echo "TF_BACKEND must be http or local"; exit 1 ;; esac
+	@if [ "$(TF_BACKEND)" = http ]; then \
+	  test -n "$(GITLAB_PROJECT_ID)" || { echo "GITLAB_PROJECT_ID is not set (.env), or use TF_BACKEND=local"; exit 1; }; \
+	  test -n "$(GITLAB_TOKEN)" || { echo "GITLAB_TOKEN is not set (.env), or use TF_BACKEND=local"; exit 1; }; \
+	fi
+	@if [ "$(ENV)" = demo-vps ]; then \
+	  test -n "$(OVH_APPLICATION_KEY)" || { echo "OVH_APPLICATION_KEY is not set (.env)"; exit 1; }; \
+	fi
+	@if [ "$(ENV)" = demo-vps-grafana ]; then \
+	  test -n "$(GRAFANA_URL)" || { echo "GRAFANA_URL is not set (.env)"; exit 1; }; \
+	  test -n "$(GRAFANA_AUTH)" || { echo "GRAFANA_AUTH is not set (.env)"; exit 1; }; \
+	fi
 
-tf-init: check-env ## Initialise Terraform with the GitLab backend
+# The local backend is selected with a git-ignored backend_override.tf.
+# Going back to GitLab needs an explicit state migration, never a silent
+# -reconfigure that would start from an empty state.
+tf-backend: check-env
+	@if [ "$(TF_BACKEND)" = local ]; then \
+	  printf 'terraform {\n  backend "local" {}\n}\n' > $(TF_DIR)/backend_override.tf; \
+	elif [ -f $(TF_DIR)/backend_override.tf ]; then \
+	  echo "$(TF_DIR) uses a local state. To move it to GitLab: rm $(TF_DIR)/backend_override.tf"; \
+	  echo "then run terraform -chdir=$(TF_DIR) init -migrate-state with the TF_HTTP_* variables exported"; \
+	  exit 1; \
+	fi
+
+tf-init: tf-backend ## Initialise Terraform (GitLab backend, or TF_BACKEND=local)
 	$(TF) -chdir=$(TF_DIR) init -input=false -reconfigure
 
 tf-plan: tf-init ## Plan and save it to tfplan
@@ -138,12 +162,17 @@ tf-apply: ## Apply the saved plan (run make tf-plan first and review it)
 	$(TF) -chdir=$(TF_DIR) apply -input=false tfplan
 	rm -f $(TF_DIR)/tfplan
 
+tf-import-dns: tf-init ## Adopt an existing A record in the demo-vps state (RECORD_ID from the OVH API)
+	@test "$(ENV)" = demo-vps || { echo "tf-import-dns only applies to ENV=demo-vps"; exit 1; }
+	@test -n "$(RECORD_ID)" || { echo "usage: make tf-import-dns RECORD_ID=1234567890"; exit 1; }
+	$(TF) -chdir=$(TF_DIR) import -input=false 'module.vps.ovh_domain_zone_record.a[0]' '$(RECORD_ID).$(DNS_ZONE)'
+
 tf-output: ## Show Terraform outputs
 	$(TF) -chdir=$(TF_DIR) output
 
 ##@ Platform (VPS)
 
-.PHONY: up preflight ansible-site release rollback backup restore grafana-apply aiops-diagnose seal-secrets exposure-report
+.PHONY: up preflight ansible-site release rollback backup restore grafana-plan grafana-apply aiops-diagnose seal-secrets exposure-report
 up: tf-plan tf-apply ansible-site ## Provision and configure the full environment (TF-01 + AN-02)
 
 preflight: ## Read-only check before the first deployment on a VPS that already runs other services
@@ -166,13 +195,11 @@ restore: ## Restore a dump (AN-05, FILE=/var/backups/erp/<name>.dump)
 	@test -n "$(FILE)" || { echo "usage: make restore FILE=/var/backups/erp/<name>.dump"; exit 1; }
 	$(PLAYBOOK) playbooks/restore.yml -e restore_file=$(FILE)
 
-grafana-apply: TF_STATE_NAME = demo-vps-grafana
-grafana-apply: ## Push Grafana datasources, dashboards and rules (TF-03)
-	@test -n "$(GITLAB_TOKEN)" || { echo "GITLAB_TOKEN is not set (.env)"; exit 1; }
-	@test -n "$(GRAFANA_URL)" || { echo "GRAFANA_URL is not set (.env)"; exit 1; }
-	@test -n "$(GRAFANA_AUTH)" || { echo "GRAFANA_AUTH is not set (.env)"; exit 1; }
-	$(TF) -chdir=$(GRAFANA_DIR) init -input=false -reconfigure
-	$(TF) -chdir=$(GRAFANA_DIR) apply -input=false
+grafana-plan: ## Plan Grafana datasources, dashboards and rules (TF-03)
+	$(MAKE) tf-plan ENV=demo-vps-grafana
+
+grafana-apply: ## Apply the saved Grafana plan (run make grafana-plan first)
+	$(MAKE) tf-apply ENV=demo-vps-grafana
 
 aiops-diagnose: ## Ask the AIOps module for a diagnosis of the last 15 minutes (AI-01)
 	cd $(ANSIBLE_DIR) && ansible -i $(INVENTORY) erp -b -m ansible.builtin.command -a "/usr/local/bin/aiops diagnose --since 15m --no-notify"
