@@ -50,3 +50,6 @@ rendered/
 
 # Local demo state and generated reports (copy the ones you keep on purpose)
 incidents/.local-chaos/
+
+# Real Ansible Vault files: encrypted, but kept out of the public repository.
+ansible/**/vault.yml
