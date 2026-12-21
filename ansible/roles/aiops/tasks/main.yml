@@ -65,8 +65,15 @@
     dest: /usr/local/bin/aiops
     content: |
       #!/usr/bin/env bash
+      # Re-run as the service user first, then load the service settings:
+      # sudo-rs (Ubuntu 25.10+) ignores a bare --preserve-env.
+      set -euo pipefail
+      if [ "$(id -un)" != "{{ aiops_user }}" ]; then
+        exec sudo -u {{ aiops_user }} -- "$0" "$@"
+      fi
       set -a
       . /etc/aiops/aiops.env
       set +a
-      exec sudo --preserve-env -u {{ aiops_user }} {{ aiops_dir }}/venv/bin/aiops "$@"
+      cd {{ aiops_incidents_dir }}
+      exec {{ aiops_dir }}/venv/bin/aiops "$@"
     mode: "0755"
