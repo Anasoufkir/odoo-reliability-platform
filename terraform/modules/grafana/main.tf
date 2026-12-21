@@ -34,6 +34,10 @@ resource "grafana_data_source" "loki" {
   json_data_encoded = jsonencode({
     maxLines = 1000
   })
+
+  # Grafana makes the first data source of an organisation the default one.
+  # Creating Prometheus first keeps is_default stable (no drift on replan).
+  depends_on = [grafana_data_source.prometheus]
 }
 
 resource "grafana_data_source" "alertmanager" {
@@ -45,6 +49,10 @@ resource "grafana_data_source" "alertmanager" {
   json_data_encoded = jsonencode({
     implementation = "prometheus"
   })
+
+  # Grafana makes the first data source of an organisation the default one.
+  # Creating Prometheus first keeps is_default stable (no drift on replan).
+  depends_on = [grafana_data_source.prometheus]
 }
 
 locals {
