@@ -1,0 +1,8 @@
+date,scenario,expected,found,correct,confidence,engine,time_to_diagnosis_s,analysis_duration_s,report
+2026-12-21T13:21:08+00:00,lock,lock_contention,lock_contention,True,medium,rules,59.8,0.2,20261221T132107Z-manual-diagnosis.md
+2026-12-21T13:31:32+00:00,connections,connection_saturation,connection_saturation,True,medium,rules,58.8,0.2,20261221T133132Z-manual-diagnosis.md
+2026-12-21T13:33:20+00:00,module-error,application_error,connection_saturation,False,medium,rules,,0.3,20261221T133320Z-erperrorbudgetfastburn.md
+2026-12-21T13:40:48+00:00,module-error,application_error,connection_saturation,False,medium,rules,,0.2,20261221T134048Z-erperrorbudgetslowburn.md
+2026-12-21T13:46:36+00:00,module-error,application_error,application_error,True,medium,rules,58.6,0.3,20261221T134636Z-erperrorbudgetslowburn.md
+2026-12-21T14:03:59+00:00,cert-expired,tls_certificate,tls_certificate,True,medium,rules,58.6,0.2,20261221T140359Z-erperrorbudgetslowburn.md
+2026-12-21T14:22:39+00:00,module-error,application_error,application_error,True,medium,rules,58.9,0.3,20261221T142239Z-erperrorbudgetslowburn.md
