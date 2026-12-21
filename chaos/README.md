@@ -8,7 +8,7 @@ by a transient systemd timer, so a forgotten scenario cannot run all night.
 | Scenario | What it does | Expected alert | Expected diagnosis |
 |---|---|---|---|
 | `lock` | `LOCK TABLE res_users IN ACCESS EXCLUSIVE MODE` held by a `chaos-lock` session, then login page requests | `ErpLatencyP95High`, `PostgresLongActiveQuery` | `lock_contention` |
-| `disk-full` | fills the PostgreSQL filesystem as the `postgres` user (the root reserve stays free) | `HostDiskAlmostFull`, `HostDiskWillFillIn4Hours` | `disk_full` |
+| `disk-full` | fills the PostgreSQL filesystem as the `postgres` user, leaving 3 % (at least 1 GiB) free for everyone | `HostDiskAlmostFull`, `HostDiskWillFillIn4Hours` | `disk_full` |
 | `connections` | opens idle connections with a throwaway role until `max_connections` | `PostgresConnectionsSaturated` | `connection_saturation` |
 | `module-error` | installs `addons/chaos_broken_module` (computed field raising `KeyError`) and calls it | `ErpErrorLogsSpike`, `ErpErrorBudgetFastBurn` | `application_error` |
 | `cert-expired` | Nginx serves a self-signed certificate that expired yesterday | `TlsCertificateInvalid`, `ErpDown` | `tls_certificate` |
@@ -58,8 +58,12 @@ Each run appends a line to `/var/lib/aiops/incidents/benchmark.csv`.
 ## Safety
 
 - Only on the demo VPS. Never on a machine with real data.
-- `disk-full` writes as the `postgres` user, so the 5 % ext4 root reserve keeps
-  sshd, journald and the stop command working.
+- `disk-full` stops at a margin free for every user (`CHAOS_DISK_KEEP_PERCENT`,
+  default 3 %, at least `CHAOS_DISK_KEEP_MIN_MB`, default 1024). Relying on the
+  ext4 root reserve is not enough: a filesystem without one (XFS, reserve set
+  to 0) reached 100 % on the demo VPS and broke every service on it.
+  Without a full disk PostgreSQL does not log "No space left on device", so the
+  diagnosis rests on the disk metric and has no log line to quote.
 - `connections` keeps the superuser reserved slots free: `stop` can always
   connect.
 - `cert-expired` never touches the Let's Encrypt files; it swaps the Nginx
@@ -82,12 +86,26 @@ Measured with `make local-chaos-<name>` and `make local-diagnose SCENARIO=<name>
 | 2026-12-20 23:18 | module-error | application_error | yes | medium | 54.3 s | after the fix |
 | 2026-12-20 23:33 | lock | lock_contention | yes | high | 53.1 s | |
 
-## Results on the VPS (to fill from real runs)
+## Results on the VPS (2026-12-21)
 
-| Date | Scenario | Alert fired (time from start) | AIOps category | Correct | Time to diagnosis | Notes |
+Shared OVHcloud VPS, Ubuntu 26.04. AIOps on the rules engine (the LLM key was
+rejected), confidence `medium` on every run, from
+`/var/lib/aiops/incidents/benchmark.csv`. Alert times are the Prometheus
+`activeAt` (start of the pending state) minus the scenario start; every alert
+listed was `firing` when read.
+
+| Start (UTC) | Scenario | Alert (time from start) | AIOps category | Correct | Time to diagnosis | Notes |
 |---|---|---|---|---|---|---|
-| à mesurer | lock | | | | | |
-| à mesurer | disk-full | | | | | |
-| à mesurer | connections | | | | | |
-| à mesurer | module-error | | | | | |
-| à mesurer | cert-expired | | | | | |
+| 13:19:58 | lock | PostgresLongActiveQuery (5 min 19 s) | lock_contention | yes | 59.8 s | burst load only (before `7c1cbf5`); cleared < 44 s after stop |
+| 14:39:19 | lock | ErpDown (29 s), ErpErrorBudgetFastBurn (46 s), ErpLatencyP95High (76 s), PostgresLongActiveQuery (5 min 28 s) | not run | | | TlsCertificateInvalid (29 s) was a false positive, fixed in `b95a41b` |
+| 14:55:46 | disk-full | à mesurer | | | | start failed with the disk at 100 %, cleaned by hand; margin added afterwards |
+| 13:30:22 | connections | none | connection_saturation | yes | 58.8 s | exporter lost its metrics at saturation, fixed in `523734d` |
+| 14:16:02 | connections | PostgresConnectionsSaturated (30 s), ErpErrorBudgetFastBurn (33 s) | not run | | | after `523734d` |
+| 13:44:55 | module-error | ErpErrorBudgetFastBurn (40 s) | application_error | yes | 58.6 s | |
+| 14:21:29 | module-error | ErpErrorBudgetFastBurn (36 s), ErpErrorLogsSpike (64 s) | application_error | yes | 58.9 s | after `7c1cbf5` |
+| 14:02:54 | cert-expired | TlsCertificateInvalid, ErpDown (24 s) | tls_certificate | yes | 58.6 s | certificate restored at 14:07:51 |
+
+`benchmark.csv` also holds two module-error rows at 13:33 and 13:40 marked
+incorrect: the scenario had failed to start (chaos fixes `683a401`,
+`5dadfa7`), so the AIOps analysed the previous connections run. They are
+not results and are left out above.
