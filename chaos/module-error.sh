@@ -17,9 +17,24 @@ odoo_shell() {
   docker exec -i "${ERP_CONTAINER}" odoo shell -c "${ODOO_CONF}" -d "${ERP_DB}" --no-http --log-level=warn
 }
 
+# The ERP container drops every capability, so root inside it cannot chown
+# and cannot write into /mnt/extra-addons (owned by odoo). The module is
+# therefore unpacked by the odoo user itself.
+copy_addon() {
+  tar -C "${CHAOS_DIR}/addons" --no-same-owner -cf - "${MODULE}" |
+    docker exec -i -u odoo "${ERP_CONTAINER}" tar -xf - --no-same-owner -C /mnt/extra-addons
+}
+
+# Files left by an older version of this script (docker cp) belong to root:
+# root empties them, then odoo removes the directory from /mnt/extra-addons.
+remove_addon() {
+  docker exec -u root "${ERP_CONTAINER}" find "${ADDON_PATH}" -mindepth 1 -user root -delete 2>/dev/null || true
+  docker exec -u odoo "${ERP_CONTAINER}" rm -rf "${ADDON_PATH}"
+}
+
 scenario_start() {
-  docker cp "${CHAOS_DIR}/addons/${MODULE}" "${ERP_CONTAINER}:${ADDON_PATH}"
-  docker exec -u root "${ERP_CONTAINER}" chown -R odoo:odoo "${ADDON_PATH}"
+  remove_addon
+  copy_addon
   docker exec "${ERP_CONTAINER}" odoo -c "${ODOO_CONF}" -d "${ERP_DB}" -i "${MODULE}" \
     --stop-after-init --no-http --log-level=warn
   docker restart "${ERP_CONTAINER}" >/dev/null
@@ -43,7 +58,7 @@ if module:
     module.button_immediate_uninstall()
 env.cr.commit()
 PY
-    docker exec -u root "${ERP_CONTAINER}" rm -rf "${ADDON_PATH}"
+    remove_addon
     docker restart "${ERP_CONTAINER}" >/dev/null
     log "${MODULE} uninstalled and removed, Odoo restarted"
   fi
