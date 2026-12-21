@@ -13,3 +13,9 @@ monitoring_smtp_password: "{{ vault_smtp_password }}"
 monitoring_webhook_url: "{{ vault_alert_webhook_url }}"
 monitoring_aiops_webhook_url: http://127.0.0.1:9095/alertmanager
 monitoring_grafana_admin_password: "{{ vault_grafana_admin_password }}"
+# Datasources and dashboards: Terraform (TF-03, envs/demo-vps-grafana) by
+# default; provisioning files instead when Terraform is not used for Grafana
+# (shared host without a GitLab state). Do not use both: provisioned
+# datasources are read-only for the Grafana API.
+monitoring_grafana_file_provisioning: false
+monitoring_grafana_dashboards_src: "{{ playbook_dir }}/../../observability/grafana/dashboards/"

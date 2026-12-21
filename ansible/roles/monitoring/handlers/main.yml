@@ -23,3 +23,9 @@
     name: blackbox
     restart: true
     state: started
+
+- name: Restart grafana
+  community.docker.docker_container:
+    name: grafana
+    restart: true
+    state: started

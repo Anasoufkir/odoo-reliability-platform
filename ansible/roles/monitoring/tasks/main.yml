@@ -119,6 +119,54 @@
       - "{{ monitoring_dir }}/blackbox/blackbox.yml:/etc/blackbox/blackbox.yml:ro"
     state: started
 
+- name: Provision Grafana datasources and dashboards from files
+  when: monitoring_grafana_file_provisioning | bool
+  block:
+    - name: Create Grafana provisioning directories
+      ansible.builtin.file:
+        path: "{{ monitoring_dir }}/grafana/{{ item }}"
+        state: directory
+        owner: "472"
+        group: "472"
+        mode: "0750"
+      loop: [provisioning, provisioning/datasources, provisioning/dashboards, dashboards]
+
+    - name: Render Grafana datasources
+      ansible.builtin.template:
+        src: grafana-datasources.yml.j2
+        dest: "{{ monitoring_dir }}/grafana/provisioning/datasources/platform.yml"
+        owner: "472"
+        group: "472"
+        mode: "0640"
+      notify: Restart grafana
+
+    - name: Declare the Grafana dashboard folder
+      ansible.builtin.copy:
+        dest: "{{ monitoring_dir }}/grafana/provisioning/dashboards/platform.yml"
+        content: |
+          apiVersion: 1
+          providers:
+            - name: odoo-reliability-platform
+              folder: Odoo Reliability Platform
+              folderUid: odoo-reliability-platform
+              type: file
+              disableDeletion: true
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana-dashboards
+        owner: "472"
+        group: "472"
+        mode: "0640"
+      notify: Restart grafana
+
+    - name: Copy the dashboards (observability/grafana/dashboards)
+      ansible.builtin.copy:
+        src: "{{ monitoring_grafana_dashboards_src }}"
+        dest: "{{ monitoring_dir }}/grafana/dashboards/"
+        owner: "472"
+        group: "472"
+        mode: "0640"
+
 - name: Run Grafana
   community.docker.docker_container:
     name: grafana
@@ -135,7 +183,10 @@
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_LOG_MODE: console
-    volumes:
-      - "{{ monitoring_dir }}/grafana/data:/var/lib/grafana"
+    volumes: >-
+      {{ ['%s/grafana/data:/var/lib/grafana' % monitoring_dir]
+         + (['%s/grafana/provisioning:/etc/grafana/provisioning:ro' % monitoring_dir,
+             '%s/grafana/dashboards:/var/lib/grafana-dashboards:ro' % monitoring_dir]
+            if monitoring_grafana_file_provisioning | bool else []) }}
     state: started
   no_log: true
